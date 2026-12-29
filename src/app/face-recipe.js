@@ -1,6 +1,7 @@
 import {migrateGroom} from './clay-groom.js'
 import {localLights} from '../studio/rig-light.js'
 import {keyFlagControls} from '../studio/key-flag.js'
+import {fidelityKeys} from '../portrait/fidelity-settings.js'
 import {eyeKeys} from '../portrait/eye-settings.js'
 import {appearanceControls} from '../portrait/complexion.js'
 import {accents} from '../portrait/accents.js'
@@ -13,7 +14,7 @@ import {applyRecommendedFill} from './preview-styles.js'
 // Explicit ownership prevents a face from changing hair, fabric, a reference
 // camera or a body attachment when another editor feature gains a setting.
 const keys=[...new Set([
-  ...eyeKeys,...appearanceControls.filter(c=>c.group!=='Nails').map(c=>c.id),
+  ...fidelityKeys,...eyeKeys,...appearanceControls.filter(c=>c.group!=='Nails').map(c=>c.id),
   ...skinControls.filter(c=>!c.id.startsWith('skinPatch')&&!['skinJoint','skinBodySpots','skinBodyDefinition','skinBodyTexture'].includes(c.id)).map(c=>c.id),
   ...accents.map(c=>c.id),'skin','skinLibrary','skinSource','creatorSkin','creatorFinish','faceMap','lipMap',
   'creatorLashes','creatorDental','creatorMakeup','makeupBase','animeFace','clayFace'

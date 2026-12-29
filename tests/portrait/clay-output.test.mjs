@@ -14,11 +14,11 @@ const hooks=registerHooks({load(url,ctx,next){
     source:'export const drivers=[],twists=[],count=0,rows=[],columns=[],basis=[],packed=[],predictor=[]'}
   return next(url,ctx)
 }})
-const {exportAsset,measurements}=await import('../../src/app/export.js')
-const {buildRig,exportAnimation,exportGame,exportVoice}=await import('../../src/rig/local.js')
+const {exportAsset,measurements,packAssembly}=await import('../../src/app/export.js')
+const {buildRig,exportAnimation,exportGame,exportVoice,exportPerformance}=await import('../../src/rig/local.js')
 hooks.deregister()
 
-const kinds=['glb','obj','assembly','animation','game','csv','maps','faceMaps','faceState','templates']
+const kinds=['glb','obj','assembly','animation','game','csv','maps','faceMaps','faceCurves','faceState','templates']
 const clay=clayVisible=>({s:{look:{clayFace:true,clayV15:true}},clayVisible})
 
 test('Clay v2 never exports Human data even when the preview is hidden',async()=>{
@@ -27,7 +27,7 @@ test('Clay v2 never exports Human data even when the preview is hidden',async()=
     const ctx=clay(visible)
     ctx.s.engine='epic'
     for(const kind of kinds)await assert.rejects(exportAsset(ctx,kind),blocked,kind)
-    for(const run of [buildRig,exportAnimation,exportGame,exportVoice])await assert.rejects(run(ctx),blocked,run.name)
+    for(const run of [buildRig,exportAnimation,exportGame,exportVoice,exportPerformance,packAssembly])await assert.rejects(run(ctx),blocked,run.name)
     assert.throws(()=>measurements(ctx),blocked)
     assert.equal(clayOutputIssue(ctx,'bodyState'),null)
   }

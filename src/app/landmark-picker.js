@@ -1,5 +1,6 @@
 import {isClayV2} from './clay-guard.js'
 import {Raycaster,Vector3} from 'three'
+import {landmarkPosition} from '../head/landmark-support.js'
 
 // Ctrl toggles the marker layout. Dragging without Ctrl edits the shape.
 // Keep the temporary normal and deletion cue separate from the undo state.
@@ -29,7 +30,7 @@ export function landmarkPicker(ctx,root,isDragging){
     // or tooth is excluded by the source SelectFaceVertex filter.
     const h=pick(e.clientX,e.clientY)
     if(!h?.face)return false
-    p.fromArray(ctx.model.positions,3*mark.vertex).add(ctx.stage.figure.group.position)
+    landmarkPosition(p,ctx.model.positions,mark).add(ctx.stage.figure.group.position)
     return h.distance+.01<ray.ray.origin.distanceTo(p)
   }
   function endpoint(v,r){
