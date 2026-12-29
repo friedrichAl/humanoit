@@ -1,3 +1,4 @@
+import {isClayV2} from './clay-guard.js'
 import {Raycaster,Vector3} from 'three'
 
 // Ctrl toggles the marker layout. Dragging without Ctrl edits the shape.
@@ -13,7 +14,7 @@ export function landmarkPicker(ctx,root,isDragging){
   const events=new AbortController(),capture={capture:true,signal:events.signal}
   let x,y,inside=false,key=false,armed=null,over=null,frame
   const active=()=>!ctx.loading&&!ctx.fullImage&&!ctx.comparing&&!ctx.dom.references.active&&!ctx.s?.rig&&
-    ctx.tab==='Face'&&ctx.sub==='Sculpt'&&ctx.body.head?.picker&&!isDragging()
+    !isClayV2(ctx.s?.look)&&ctx.tab==='Face'&&ctx.sub==='Sculpt'&&ctx.body.head?.picker&&!isDragging()
   function clear(){
     svg.style.display='none'
     if(over){over.classList.remove('remove-candidate');over=null}

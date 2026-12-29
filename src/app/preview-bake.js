@@ -28,7 +28,7 @@ function inputs(ctx,template){
   const studio=ctx.stage.figure.studio
   return JSON.stringify([template,s.pose,s.amount,s.angles,s.translations,s.poseOffsets,s.poseGround,s.fittedArms,model.raw,surface,model.head.scale,s.detail,s.custom,digits,s.correctives,s.dynamics,
     s.attachments.body?.id,s.layers,s.preset,s.targets,s.blend,s.bodyDelta,s.clean,
-    look.hair==='studio'&&look.groom&&!look.groom.pending?
+    !look.clayFace&&look.hair==='studio'&&look.groom&&!look.groom.pending?
       [motionSettings(look.groom),studio.assetId,fullFitKey(model.head.anchor),
         look.groom.renderMode!=='strands'&&studio.locks?.key]:null,
     motionOutfit(outfit.items,template),outfit.cuff])

@@ -1,3 +1,4 @@
+import {isClayV2,clayOnlyBlocked} from './clay-guard.js'
 import {views,crops} from '../studio/view.js'
 import {routines} from '../motion/routines.js'
 import {controlFinder} from './control-finder.js'
@@ -43,7 +44,7 @@ function studioPreview(ctx,host){
     },
     shortcut(e){
       if(e.repeat||e.target.matches('input'))return false
-      if(ctx.tab==='Face'&&ctx.sub==='Transform'&&!ctx.s.rig&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!ctx.pending){
+      if(!isClayV2(ctx.s.look)&&ctx.tab==='Face'&&ctx.sub==='Transform'&&!ctx.s.rig&&!e.shiftKey&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!ctx.pending){
         const mode=new Map([['q','screen'],['w','move'],['e','rotate'],['r','scale']]).get(e.key.toLowerCase())
         if(mode){
           e.preventDefault()
@@ -58,6 +59,7 @@ function studioPreview(ctx,host){
         ctx.view.orient(angles[e.code.at(-1)][Number(e.shiftKey)])
       }else if(e.key===' '&&!e.target.closest('button,summary,a')){
         e.preventDefault()
+        if(isClayV2(ctx.s.look)&&clayOnlyBlocked(ctx.tab,ctx.sub))return true
         if(ctx.tab==='Animation'||ctx.tab==='Dynamics'&&ctx.motion.active||ctx.tab==='Feet'&&ctx.motion.feet&&ctx.motion.active||ctx.tab==='Pose'&&ctx.sub==='Motion')ctx.motion.play()
         else spin.click()
       }else return false

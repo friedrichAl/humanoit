@@ -1,3 +1,4 @@
+import {assertClayOutput} from '../app/clay-output.js'
 import {CommandError} from './errors.js'
 import {projectStore} from '../app/project-catalog.js'
 import {isRigged} from '../rig/modes.js'
@@ -5,6 +6,7 @@ import {validAsset} from '../platform/project-file.js'
 
 export async function run(ctx,name,args,{signal,progress}){
   signal.throwIfAborted()
+  if(name==='humanoit_export')assertClayOutput(ctx,'glb',CommandError)
   if(!projectStore||projectStore.connected===false)
     throw new CommandError('Choose and authorize a Projects folder in Open or Save As.')
   const folderId=projectStore.id

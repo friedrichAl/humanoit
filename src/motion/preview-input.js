@@ -68,7 +68,7 @@ export function previewInput(ctx,template,faceOnly=false){
   const {items,cuff}=previewOutfit(s,ctx.clothing?.previewSnapshot())
   const settings=s.look.groom
   let groom
-  if(s.look.hair==='studio'&&settings&&!settings.pending){
+  if(!s.look.clayFace&&s.look.hair==='studio'&&settings&&!settings.pending){
     groom=ctx.stage.figure.studio.bakeInput(m,settings)
   }
   const base=new URL(import.meta.env?.BASE_URL||'./',document.baseURI).href

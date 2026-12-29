@@ -1,3 +1,4 @@
+import {migrateGroom} from './clay-groom.js'
 import {localLights} from '../studio/rig-light.js'
 import {keyFlagControls} from '../studio/key-flag.js'
 import {eyeKeys} from '../portrait/eye-settings.js'
@@ -6,6 +7,7 @@ import {accents} from '../portrait/accents.js'
 import {skinControls} from '../skin/parameters.js'
 import {faceCards,faceSettings} from '../head/catalog.js'
 import {fillPipeline} from '../studio/preview-pipelines.js'
+import {copyV15} from './clay-controls.js'
 import {applyRecommendedFill} from './preview-styles.js'
 
 // Explicit ownership prevents a face from changing hair, fabric, a reference
@@ -14,7 +16,7 @@ const keys=[...new Set([
   ...eyeKeys,...appearanceControls.filter(c=>c.group!=='Nails').map(c=>c.id),
   ...skinControls.filter(c=>!c.id.startsWith('skinPatch')&&!['skinJoint','skinBodySpots','skinBodyDefinition','skinBodyTexture'].includes(c.id)).map(c=>c.id),
   ...accents.map(c=>c.id),'skin','skinLibrary','skinSource','creatorSkin','creatorFinish','faceMap','lipMap',
-  'creatorLashes','creatorDental','creatorMakeup','makeupBase','animeFace'
+  'creatorLashes','creatorDental','creatorMakeup','makeupBase','animeFace','clayFace'
 ])]
 const lights=['light','lightAngle','keyElevation','keyPower','keyShadow','keyWarmth','fillPower','edgePower','ambientPower','exposure',
   'keySpot','keyTarget','keyDistance','keyDiameter','keyCone','keyFeather','keyColor','ambientColor',
@@ -37,6 +39,8 @@ export function setFaceIdentity(s,id,recommendedFill=faceCards[id]?.recommendedF
   const card=faceCards[id]
   s.head=faceSettings(id,s.head)
   if(!id.startsWith('dna:'))delete s.attachments.face
+  delete s.look.clayFace
+  copyV15(s.look)
   if(card?.animeFace)s.look.animeFace=true
   else delete s.look.animeFace
   applyRecommendedFill(s.look,recommendedFill)
@@ -50,7 +54,9 @@ export function captureFace(s){
   delete head.rawExpression
   if(head.teeth)delete head.teeth.jawOpen
   const look=structuredClone(pick(s.look,keys))
-  if(look.animeFace!==true)delete look.animeFace
+  copyV15(look,{...s.look,clayControls:undefined})
+  if(look.clayFace!==true)delete look.clayFace
+  if(look.clayFace||look.animeFace!==true)delete look.animeFace
   return {head,look,lighting:structuredClone(pick(s.look,lights)),recommendedFill:fillPipeline(s.look).id}
 }
 export function useFace(s,card,withLight=false){
@@ -58,6 +64,9 @@ export function useFace(s,card,withLight=false){
   s.head={...structuredClone(card.head),expression,rawExpression}
   if(teeth?.jawOpen!=null)(s.head.teeth??={}).jawOpen=teeth.jawOpen
   replace(s.look,keys,card.look)
+  copyV15(s.look,{...card.look,clayControls:undefined})
+  if(s.look.clayDesign)migrateGroom(s.look)
+  if(s.look.clayFace)delete s.look.animeFace
   if(withLight)replace(s.look,lights,card.lighting)
   applyRecommendedFill(s.look,card.recommendedFill)
   delete s.attachments.face

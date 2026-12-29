@@ -185,10 +185,14 @@ function section(body){
 // A skinned junction between the upper torso and the floor of the skull.
 // The outside rows follow the exact poses of the two meshes. The middle
 // follows the neck joints so head turns do not turn the shoulders with it.
-export function animeNeck(body,rig){
+export function bodyOpening(body){
   const source=body.anchor
   const removed=Uint8Array.from({length:body.vertexCount},(_,i)=>+(i<HEAD&&source[3*i+1]>1.466-.01*smooth(.012,.049,source[3*i+2])))
-  const cut=openRing(body.triangles,removed)
+  return {...openRing(body.triangles,removed),removed}
+}
+export function animeNeck(body,rig){
+  const source=body.anchor
+  const cut=bodyOpening(body),removed=cut.removed
   const skull=rig.getObjectByName('Anime face').geometry
   const p=skull.attributes.position.array
   const opening=socket(p,skull.index.array)

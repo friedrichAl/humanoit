@@ -40,6 +40,10 @@ import {verifiedQuality} from '../studio/quality.js'
 import {normalizeCloseLights} from '../studio/close-light.js'
 import {readViewpoint} from '../studio/view.js'
 import {validateGroom,retiredCut} from '../hair-studio/curves.js'
+import {applyClayDesign} from './clay-presets.js'
+import {facialSettings} from '../hair-studio/facial-hair.js'
+import {migrateClayPose} from './clay-expression.js'
+import {clayValues} from './clay-controls.js'
 import {project,names,faceSettings,lookFor,presetsFor} from './models.js'
 import {donorsFor} from './studio-presets.js'
 import {poses as momentumPoses} from '../body/parameters.js'
@@ -308,9 +312,16 @@ export function normalizeProject(input,library){
   if(!Object.hasOwn(engine==='momentum'?momentumPoses:poses,s.pose))s.pose=base.pose
   if(!['nocturne','sand','daylight','graphite','softbox'].includes(s.look.light))s.look.light='nocturne'
   checkPipelines(s.look)
-  for(const key of ['animeFace','drawingFit','calibrateDrawings','sideArmPose']){
+  for(const key of ['animeFace','clayFace','drawingFit','calibrateDrawings','sideArmPose']){
     if(typeof s.look[key]!=='boolean')delete s.look[key]
   }
+  if(s.look.clayFace)delete s.look.animeFace
+  if(!s.look.clayFace||s.look.clayV15!==true)delete s.look.clayV15
+  if(plain(s.look.clayControls))s.look.clayControls=clayValues(s.look.clayControls)
+  else delete s.look.clayControls
+  migrateClayPose(s)
+  if(s.look.clayV15||plain(s.look.clayDesign))applyClayDesign(s,s.look.clayDesign)
+  else delete s.look.clayDesign
   if(source.clothing!==undefined)s.look.clothing=source.clothing!==false
   if(source.engine==null&&!source.ranges&&Object.hasOwn(presets,key)){
     // Legacy prototypes incorrectly used every preset input as a lock.
@@ -345,6 +356,13 @@ export function normalizeProject(input,library){
   }
   validateRig(s)
   for(const slot of referenceSlots)if(s.attachments[slot])validateReference(s.attachments[slot],slot)
+  if(s.look.facialHair)s.look.facialHair=facialSettings(s.look.facialHair)
+  if(s.look.sculptGroom){
+    const {hair,hairColor,groom}=s.look.sculptGroom
+    if(!['studio','none','crop','bun'].includes(hair)||!/^#[a-f0-9]{6}$/i.test(hairColor))throw Error('Invalid sculpted hairstyle')
+    validateGroom(groom,false)
+    s.look.sculptGroom={hair,hairColor,groom}
+  }
   if(s.look.hair==='studio'||s.look.groom)validateGroom(s.look.groom,!!s.attachments.groom,{project:true})
   if(s.look.hair==='studio'&&retiredCut(s.look.groom.cut))s.look.hair='none'
   return s

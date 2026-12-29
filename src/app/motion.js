@@ -14,6 +14,8 @@ import {readMotion} from '../motion/external.js'
 import {bakeMotion,solveContacts} from '../dynamics/bake.js'
 import {openBake} from '../dynamics/cache.js'
 import {download,slug,readFile,row,div,span,tool,button,select,choose,toggle,attr,pressed,h,info,clamp,icon} from './ui.js'
+import {isClayV2} from './clay-guard.js'
+import {claySpeechPlayer} from './clay-speech.js'
 import {voiceLibrary} from './voice-panel.js'
 import {voiceFps} from '../motion/voice.js'
 import './motion.css'
@@ -21,7 +23,7 @@ import './motion.css'
 export function motionPlayback(ctx){
   const sequences=sequenceControls(ctx),paired='creator-sequence'
   const voice=voiceLibrary(ctx)
-  const voicePage=()=>ctx.tab==='Animation'&&ctx.sub==='Voice'
+  const voicePage=()=>(!ctx.s?.look.clayFace||isClayV2(ctx.s.look)&&ctx.clayVisible!==false)&&ctx.tab==='Animation'&&ctx.sub==='Voice'
   const clips={...builtins,Footsie:footsie,...footTests}
   const demos=typeof __HUMANOIT_MOTION_DEMOS__==='undefined'?[]:__HUMANOIT_MOTION_DEMOS__
   if(demos.includes('Sitting.bin'))clips.Sitting=sitting
@@ -108,6 +110,7 @@ export function motionPlayback(ctx){
     if(direction&&!raf)raf=requestAnimationFrame(tick)
   }
   function prepareTake(){
+    if(selected==='Voice'&&ctx.s.look.clayFace)return
     const speech=selected==='Voice',seated=ready.seated&&bodyTrack()
     const take=seated?undefined:{clip:ready,voice:speech,
       id:speech?voice.item.id:selected===paired?sequences.key:selected,label:speech?'voice':selected===paired?'sequence':label(selected),
@@ -126,6 +129,11 @@ export function motionPlayback(ctx){
     present(actor.pose(Math.round(time*ready.fps)/ready.fps,true),fit)
   }
   function create(){
+    if(selected==='Voice'&&isClayV2(ctx.s.look)){
+      player=claySpeechPlayer(ctx.model,ready,ctx.body.head.rawControls,()=>voice.strength,
+        ()=>ctx.s.look.clayDesign?.gazeCamera||ctx.gazeGoal?'locked':voice.eyeMode)
+      rendered=-1;return
+    }
     if(ready.baked){
       const cache=openBake(ready.bytes,ctx.model,ctx.runtime.root)
       player={pose:t=>({...cache.sample(t),baked:true})};rendered=-1;return
@@ -147,6 +155,11 @@ export function motionPlayback(ctx){
   }
   function draw(fit=false){
     if(!enabled||!player||suspended||time===rendered)return
+    if(selected==='Voice'&&isClayV2(ctx.s.look)){
+      const previous=player.model,next=player.pose(time)
+      if(!direction||fit||!previous||!ctx.stage.updateClaySpeech(previous,next))present(next,fit)
+      rendered=time;countFrame();sync();return
+    }
     if(takePlayer){
       const frame=player.pose(time,!direction,direction)
       if(!frame){
@@ -501,7 +514,8 @@ export function motionPlayback(ctx){
       paintStrip=()=>{}
       syncPanel=voice.panel(area,{
         state:()=>({active:enabled,playing:!!direction,loading,time,audio:ready?.audio,measuredRate,cached:!!takePlayer,buffering:!!takePlayer?.buffering}),
-        start:(dir,at)=>start('Voice',dir,at),play,pause,stop:()=>stop(),keep
+        start:(dir,at)=>start('Voice',dir,at),play,pause,stop:()=>stop(),keep,
+        remix:()=>{if(enabled&&player){rendered=-1;draw()}}
       })
       sync()
       return area

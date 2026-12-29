@@ -77,18 +77,27 @@ export const semantics=[
 ]
 const def=(id,label,group,min=-100,max=100,step=1,value=0)=>({id,label,group,min,max,step,default:value})
 export const controls=semantics.map(([group,id,label])=>def(id,label,group))
+// Signed side actions: negative and positive values drive opposing muscles.
+export const sideActions={}
+for(const side of ['L','R']){
+  sideActions['browLift'+side]=[['browDown'+side],['browRaiseIn'+side,'browRaiseOuter'+side]]
+  sideActions['browTilt'+side]=[['browRaiseIn'+side],['browRaiseOuter'+side]]
+  sideActions['corner'+side]=[['mouthCornerDepress'+side],['mouthCornerPull'+side]]
+}
 export const faces=[
   ['browRaise','Raise brows','Brows','browRaiseIn','browRaiseOuter'],
   ['browInner','Inner brow','Brows','browRaiseIn'],
   ['browOuter','Outer brow raise','Brows','browRaiseOuter'],
   ['browSpread','Brow spread','Brows','browLateral'],
   ['browDown','Knit brows','Brows','browDown'],
+  ...['L','R'].flatMap(side=>[['browLift'+side,'Brow lift '+side,'Brows'],['browTilt'+side,'Brow tilt '+side,'Brows']]),
   ...browMuscles,
   ['blink','Blink','Eyes','eyeBlink'],
   ['blinkL','Blink left','Eyes','eyeBlinkL'],
   ['blinkR','Blink right','Eyes','eyeBlinkR'],
   ['widen','Widen eyes','Eyes','eyeWiden'],
   ['squint','Squint','Eyes','eyeSquintInner',['eyeCheekRaise',.48]],
+  ...['L','R'].map(side=>['squint'+side,'Squint '+side,'Eyes','eyeSquintInner'+side,['eyeCheekRaise'+side,.48]]),
   ['lidRelax','Relax upper lids','Eyes','eyeRelax'],
   ['lidRaise','Lift lower lids','Eyes','eyeLowerLidUp'],
   ['cheekRaise','Raise cheeks','Eyes','eyeCheekRaise'],
@@ -98,6 +107,7 @@ export const faces=[
   ['nostril','Flare nostrils','Nose','noseNostrilDilate'],
   ['smile','Smile','Mouth','mouthCornerPull',['eyeCheekRaise',.24],['mouthDimple',.12]],
   ['frown','Frown','Mouth','mouthCornerDepress'],
+  ...['L','R'].map(side=>['corner'+side,'Mouth corner '+side,'Mouth']),
   ['purse','Purse lips','Mouth','mouthLipsPurseU','mouthLipsPurseD'],
   ['funnel','Round lips','Mouth','mouthFunnelU','mouthFunnelD'],
   ['lipContact','Hold lip corners','Mouth',['mouthLipsStickyLPh1',.63],['mouthLipsStickyRPh1',.63],['mouthLipsStickyLPh2',.74],['mouthLipsStickyRPh2',.74]],
@@ -109,7 +119,7 @@ export const faces=[
   ['jawShift','Shift jaw','Jaw','jawRight','jawLeft'],
   ['jawFwd','Jaw forward','Jaw','jawFwd']
 ]
-const signed=new Set(['lookX','lookY','jawShift'])
+const signed=new Set(['lookX','lookY','jawShift',...Object.keys(sideActions)])
 export const expressions=faces.map(([id,label,group])=>def(id,label,group,signed.has(id)?-1:0,1,.01))
 export const allExpressionPresets={
   neutral:{label:'Neutral',values:{}},

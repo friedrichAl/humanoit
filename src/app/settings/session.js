@@ -19,7 +19,8 @@ export function settingsSession(ctx){
   }
   const companion=currentCompanion()
   const look=ctx.s.look??{}
-  const fill={renderStyle:fillPipeline(look).id,animeFace:look.animeFace,pipelineSettings:look.pipelineSettings}
+  const fill={renderStyle:fillPipeline(look).id,shade:look.shade,animeFace:look.animeFace,clayFace:look.clayFace,
+    clayV15:look.clayV15,clayControls:look.clayControls,clayDesign:look.clayDesign,pipelineSettings:look.pipelineSettings}
   const initial={...browser,rememberCompanion:companion?.remember,camera:ctx.s.camera,ranges:ctx.s.ranges,fill}
   const draft=structuredClone(initial)
   const dirty=key=>JSON.stringify(draft[key])!==JSON.stringify(initial[key])

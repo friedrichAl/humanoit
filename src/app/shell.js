@@ -1,3 +1,5 @@
+import {groomValues} from './clay-groom.js'
+import {isClayV2,clayOnlyBlocked} from './clay-guard.js'
 import {hasClothing} from '../clothing/visibility.js'
 import {presetThumbnail as thumbnail} from './project-catalog.js'
 import {viewportProperties} from './viewport-properties.js'
@@ -140,7 +142,9 @@ export function shell(ctx){
     const list=pages(ctx)[ctx.tab]
     if(!list.includes(ctx.sub))ctx.sub=list[0]
     const heading=h('h2','',icon(tabs.find(t=>t[0]===ctx.tab)[1],15),ctx.tab)
-    const scope=ctx.tab==='Hair'?ctx.sub:ctx.tab
+    const clay=isClayV2(ctx.s.look)
+    const scoped=ctx.tab==='Hair'||clay&&['Face','Style','Eyes'].includes(ctx.tab)
+    const scope=scoped?ctx.sub:ctx.tab
     const reset=button('Reset '+scope,()=>ctx.resetPart(),'RotateCcw','link reset-tab')
     const title=div('rail-title pg-panel-chrome',heading,div('library-actions',reset))
     const destination=span('reset-destination')
@@ -165,8 +169,23 @@ export function shell(ctx){
     const fn={Dynamics:()=>ctx.dynamics.panel(),Animation:()=>ctx.motion.panel(),Body:bodyTools[ctx.sub],Face:headPanel,Eyes:eyePanel,Hair:stylePanel,Hands:partsPanel,Feet:partsPanel,Pose:posePanel,Style:stylePanel,Clothing:stylePanel}[ctx.tab]
     const rigPage=ctx.tab==='Pose'&&ctx.sub==='Rigging'
     const locked=blocksRigEdit(ctx.s,ctx.tab,ctx.sub)
-    reset.hidden=ctx.tab==='Animation'||rigPage||isRigged(ctx.s)&&['Body','Eyes','Face','Hands','Feet'].includes(ctx.tab)
-    fields.append(locked?lockedPanel(ctx):rigPage?rigPanel(ctx):fn(ctx))
+    const blocked=clay&&clayOnlyBlocked(ctx.tab,ctx.sub)
+    const unavailable=clay&&ctx.clayVisible===false
+    const needsHead=ctx.tab==='Animation'&&ctx.sub==='Voice'||['Face','Hair','Eyes'].includes(ctx.tab)||ctx.tab==='Style'&&ctx.sub!=='Scene'
+    const bodyStyle=ctx.tab==='Style'&&['Skin','Materials','Textures'].includes(ctx.sub)
+    reset.hidden=blocked||unavailable&&needsHead||ctx.tab==='Animation'||rigPage||isRigged(ctx.s)&&['Body','Eyes','Face','Hands','Feet'].includes(ctx.tab)
+    if(unavailable){
+      const notice=div('pad stack',info('Clay v2 is selected but its head is not visible. The source head is not your Clay design.'))
+      if(ctx.s.look.shade!=='studio')notice.append(button('Restore Studio preview',()=>ctx.edit(s=>{s.look.shade='studio'},'commit',{panel:true}),'Eye','secondary fill'))
+      else notice.append(info('If the head is missing, restart the local launcher with the v1.5 asset available.'))
+      notice.append(button('Switch to Human',()=>ctx.edit(s=>{
+        s.look.clayFace=false;s.look.animeFace=false;delete s.look.clayV15
+      },'commit',{panel:true}),'','secondary fill'))
+      fields.append(notice)
+    }
+    if(blocked)fields.append(div('pad stack',info(`${ctx.sub} requires the Human head and is unavailable for Clay v2.`),
+      button('Open Face → Shape',()=>ctx.switchTab('Face',true,'Shape'),'','secondary fill')))
+    else if(!unavailable||!needsHead||bodyStyle)fields.append(locked?lockedPanel(ctx):rigPage?rigPanel(ctx):fn(ctx))
     bindSkinFields(fields)
     bindColors(fields)
     const search=filterFields(ctx,fields,keep)
@@ -265,9 +284,10 @@ export function shell(ctx){
     const {look}=ctx.s
     hair.hidden=ctx.s.engine!=='epic'||!!ctx.hairPreview
     const covered=look.clothing!==false&&look.head&&look.head!=='none'
-    hairBox.disabled=look.hair==='none'||!!covered
+    const bald=isClayV2(look)?(groomValues(look).hairStyle??look.clayDesign?.hairStyle??'none')==='none':look.hair==='none'
+    hairBox.disabled=bald||!!covered
     hairBox.checked=!hairBox.disabled&&look.showHair!==false
-    hair.title=look.hair==='none'?'Choose a hairstyle in Hair first':covered?'Headwear covers the hair':'Show or hide the selected hairstyle'
+    hair.title=bald?'Choose a hairstyle in Hair first':covered?'Headwear covers the hair':'Show or hide the selected hairstyle'
     clothBox.disabled=!hasClothing(ctx.s)
     clothBox.checked=!clothBox.disabled&&look.clothing!==false
     cloth.title=clothBox.disabled?'Add or show a garment in Clothing first':'Show or hide the current outfit'

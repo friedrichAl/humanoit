@@ -1,3 +1,11 @@
+import {linkScalp,scalpLabel} from './clay-groom.js'
+import {changeSkin,complexionGroup} from './clay-skin.js'
+import {isClayV2} from './clay-guard.js'
+import {clayControl} from './clay-panel.js'
+import {designGroups,makeupGroup} from './clay-design.js'
+import {hairGroups} from './clay-hair-fields.js'
+import {beardGroups} from './clay-beard-fields.js'
+import {detailGroups} from './clay-detail-fields.js'
 import {hasClothing} from '../clothing/visibility.js'
 import {toeOutline} from './toe-outline.js'
 import {footTestsPanel} from './foot-tests.js'
@@ -76,22 +84,57 @@ export function stylePanel(ctx){
   const style=(id,label,colors)=>picker(ctx,id,label,colors,visible)
   if(ctx.tab==='Clothing'&&!epic&&hasClothing(s)&&s.look.clothing===false)panel.append(div('pad',button('Show clothing',()=>ctx.edit(outfit,'commit',{panel:true}),'Eye','secondary fill')))
   else if(ctx.tab!=='Clothing'&&ctx.s.look.shade!=='studio')panel.append(div('pad',button('View materials',()=>ctx.edit(visible,'commit',{panel:true}),'Eye','secondary fill')))
+  const clay=isClayV2(s.look)&&ctx.tab!=='Clothing'&&ctx.sub!=='Scene'
+  if(clay&&ctx.clayVisible!==false){
+    panel.classList.add('clay-design')
+    const group=name=>designGroups.find(g=>g.label===name)
+    const show=groups=>groups.forEach(({label,controls},i)=>panel.append(
+      section(ctx,'Clay · '+label,controls.map(c=>clayControl(ctx,c,label)),i===0,null,'clay-style')))
+    const skin=group('Skin')
+    if(ctx.sub==='Hairstyle'){
+      const native=scalpLabel(s.look)
+      if(native&&(!s.look.clayDesign?.nativeScalp||s.look.sculptGroom))panel.append(div('pad',
+        button('Use native cut · '+native,()=>ctx.edit(state=>linkScalp(state.look),'commit',{panel:true}),'','secondary fill')))
+      if(s.look.groom?.cut==='custom')panel.append(div('pad',info('Imported strands stay on the Human rig. Clay uses a fitted sculpt without changing the imported groom.')))
+      show([...hairGroups,...beardGroups]);return panel
+    }
+    if(ctx.sub==='Brows & lashes'){
+      panel.append(div('pad',info('Brow sliders edit both sides. Use Face → Shape for separate left and right adjustments.')))
+      show([group('Eyebrows')]);panel.append(lashPanel(ctx));return panel
+    }
+    if(ctx.sub==='Makeup'||ctx.sub==='Textures'){
+      const key=ctx.sub==='Makeup'?'blush':'texture'
+      if(key==='blush')show([makeupGroup])
+      show([{...skin,controls:skin.controls.filter(c=>c.id===key)}])
+      if(key==='blush'){show(detailGroups);return panel}
+    }
+    if(ctx.sub==='Skin'&&ctx.s.look.shade==='studio'){
+      // Roughness, texture and pigment are already present in the Studio inspector.
+      show([{...skin,controls:skin.controls.filter(c=>!['roughness','texture'].includes(c.id))}])
+    }else if(ctx.sub==='Skin'||ctx.sub==='Materials')show([skin,complexionGroup])
+  }
   if(ctx.sub==='Makeup')return makeupPanel(ctx)
   if(ctx.sub==='Skin'){
     if(ctx.s.look.shade!=='studio')return panel
     ctx.skinInspector=skinPanel({
+      bodyOnly:clay,
       packages:()=>ctx.preferences('packages'),
       saved:()=>ctx.origin.state.look,resetLabel:()=>ctx.resetLabel,
       stage:ctx.stage,view:ctx.view,read:()=>ctx.s.look,base:()=>ctx.library?.get(ctx.s.preset)?.look?.skin||lookFor(ctx.s.preset,ctx.s.engine).skin,
       focus:id=>ctx.focus(id),onMacro:()=>{if(ctx.isolatedHands)ctx.crop='head'},open:ctx.open,
       change:(fn,phase)=>ctx.edit(s=>{
-        fn(s.look)
+        if(clay&&s.look.clayDesign)changeSkin(s.look,fn)
+        else fn(s.look)
         ctx.stage.figure.surface.update(s.look)
         ctx.stage.render()
-      },phase,{scene:false})
+      },phase,{scene:clay})
     })
     ctx.watch(ctx.skinInspector.refresh)
     if(creatorOn(ctx.s.look))ctx.skinInspector.root.prepend(info('This project uses a retired skin library. Its original settings are preserved. The preview uses procedural skin.'))
+    if(clay){
+      panel.append(div('pad',info('Pigment, roughness and texture edits affect both face and body. Match body also links the base color.')),ctx.skinInspector.root)
+      return panel
+    }
     return ctx.skinInspector.root
   }
   if(ctx.sub==='Textures'){panel.append(texturePanel(ctx));return panel}
@@ -107,6 +150,7 @@ export function stylePanel(ctx){
         panel.append(div('pad',button('Iris, pupil and cornea',()=>ctx.switchTab('Eyes',false,'Iris'),'Eye','secondary fill')))
         continue
       }
+      if(clay)continue
       const rows=list.map(c=>c.type==='color'?style(c.id,c.label,palette[c.id]||hair):component(ctx,c,look,{onSet:visible}))
       panel.append(section(ctx,key,rows,key==='Brows'))
     }

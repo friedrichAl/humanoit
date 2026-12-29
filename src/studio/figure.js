@@ -1,3 +1,5 @@
+import {loadClay,clayAttachment} from '../portrait/clay.js'
+import {loadV15,v15Attachment} from '../portrait/v15.js'
 import {updateAnimeUniforms} from './anime-lighting.js'
 import {updateSkinHighlights} from '../skin/material.js'
 import {resolvePipeline} from './preview-pipelines.js'
@@ -87,11 +89,12 @@ export async function createFigure(body) {
   // Keep simulation, picking and sculpting on welded points. Only expand the
   // render mesh at UV seams for materials that sample the texture tiles.
   const contact=contactSurface(),tips=createToeRefinement(body),neck=neckSurface()
-  let anime,illustratedHair,eyewear
+  const [clayModel,v15Model]=portrait&&body.head&&body.jointNames.includes('head')?await Promise.all([loadClay(),loadV15()]):[]
+  let anime,illustratedHair,eyewear,sculptHead,activeModel
   let first=true,preview,current,split,patch,mapped=geometry,slotUVs=false
   function show(source){
     mapped=contact.update(source,patch)
-    mesh.geometry=neck.update(mapped,anime)
+    mesh.geometry=neck.update(mapped,sculptHead?.group.visible?sculptHead:anime)
   }
   function syncMapped(){
     surface.animeNormals(geometry.attributes.normal,geometry.attributes.position)
@@ -152,6 +155,7 @@ export async function createFigure(body) {
   // Exporters use Creator topology, UVs and accessories. Supply the
   // original untrimmed surface for synchronous geometry collection only.
   function withSourcePortrait(collect){
+    if(sculptHead?.group.visible)throw Error('Clay heads are preview only. Switch to Human before rig export.')
     if(!anime?.group.visible)return collect()
     const trimmed=mesh.geometry
     mesh.geometry=mapped
@@ -168,6 +172,7 @@ export async function createFigure(body) {
   }
   function setSurface(m){
     if(anime?.group.visible)anime.surface(m)
+    if(sculptHead?.group.visible)sculptHead.surface(m)
     for(const [key,src] of [['position',m.positions],['normal',m.normals]]){
       if(!geometry.attributes[key])geometry.setAttribute(key,new T.BufferAttribute(src,3).setUsage(T.DynamicDrawUsage))
       else {geometry.attributes[key].array=src;geometry.attributes[key].needsUpdate=true}
@@ -230,7 +235,18 @@ export async function createFigure(body) {
       else normals(detailPositions,body.triangles,detailNormals)
       m={...m,positions:detailPositions,normals:detailNormals}
     }
-    const custom=portrait&&look.renderStyle==='anime'&&look.animeFace===true&&look.shade==='studio'&&m.head&&m.restPositions&&m.restJoints&&m.restRotations
+    const ready=portrait&&look.shade==='studio'&&m.head&&m.restPositions&&m.restJoints&&m.restRotations
+    const model=look.clayV15===true?v15Model:clayModel
+    const useClay=!!(ready&&look.clayFace===true&&model)
+    const custom=!!(ready&&!useClay&&look.renderStyle==='anime'&&look.animeFace===true)
+    if(useClay&&activeModel!==model){
+      if(sculptHead){group.remove(sculptHead.group);sculptHead.dispose()}
+      sculptHead=model===v15Model?v15Attachment(body,model):clayAttachment(body,model)
+      activeModel=model
+      group.add(sculptHead.group)
+    }
+    if(sculptHead)sculptHead.group.visible=useClay
+    if(useClay)sculptHead.update(m,materialView(look))
     if(custom){
       if(!anime){
         anime=animeAttachment(body)
@@ -259,10 +275,10 @@ export async function createFigure(body) {
     if(sculpt)plainClay(look)
     const mode=look.shade==='rig'?'clay':look.shade
     const frame=body.engine==='epic'?-m.values[28]*.5:m.values.frame*.01
-    const covered=look.showHair===false||dressed&&look.head&&look.head!=='none'
+    const covered=useClay||look.showHair===false||dressed&&look.head&&look.head!=='none'
     const options=portrait&&{...look,mode,frame,hair:covered?'none':look.hair,skin:new T.Color(look.skin),hairColor:new T.Color(look.hairColor)}
     const dirty=portrait?.update(m,options)
-    if(portrait)portrait.face.visible=!custom
+    if(portrait){portrait.group.visible=!useClay;portrait.face.visible=!custom&&!useClay}
     studio?.update(m,look,!covered&&mode!=='wire')
     illustratedHair?.update(m,options)
     // The material switch can disable the source maps. Slot selection still needs both UV tiles.
@@ -305,7 +321,7 @@ export async function createFigure(body) {
     recolorFingerNails(mesh,view)
   }
   function dispose(){
-    neck.dispose();illustratedHair?.dispose();anime?.dispose()
+    sculptHead?.dispose();neck.dispose();illustratedHair?.dispose();anime?.dispose()
     strandShadows?.dispose()
     tips.dispose();patch=null
     detail?.dispose();hands?.dispose();disposeToePlates(mesh);disposeFingerNails(mesh)
@@ -316,6 +332,11 @@ export async function createFigure(body) {
     preparePortraitFit(){
       if(anime?.group.visible)return eyewear(garmentMeshes(group,current.preview,'eyes'),current.restPositions)
     },
+    updateClaySpeech(m,look){
+      current=m
+      sculptHead.update(m,materialView(look))
+    },
+    get clayFaceActive(){return sculptHead?.group.visible===true},
     get animeFaceActive(){return anime?.group.visible===true},
     update,previewSurface,updatePolish,updateRealisticShading,updateAnimeShading,updateClayShading,exportNormals,withSourcePortrait,animateEyes,dispose}
 }

@@ -1,3 +1,7 @@
+import {isClayV2} from './clay-guard.js'
+import {clayToothExtras} from './clay-features.js'
+import {clayControl} from './clay-panel.js'
+import {lashGroups} from './clay-lash-fields.js'
 import {crownControls,smileControls,enamelControls,dentalPresets,setDentalPreset} from '../head/dental-identity.js'
 import {isRigged,lockMessage} from '../rig/schema.js'
 import {Color} from 'three'
@@ -37,11 +41,13 @@ function materialFields(ctx,key,defaults){
 }
 
 export function lashPanel(ctx){
+  const clay=isClayV2(ctx.s.look)
   const m=materialFields(ctx,'creatorLashes',lashDefaults)
   const select=id=>ctx.edit(s=>{
     s.head.lashes=id
     s.look.creatorLashes??=structuredClone(lashDefaults)
-    if(id==='default')s.look.creatorLashes.bEnableGrooms=true
+    if(id==='default'||clay&&id!=='none')s.look.creatorLashes.bEnableGrooms=true
+    if(clay&&id!=='none'&&s.look.clayDesign?.detailLashes===0)s.look.clayDesign.detailLashes=1
     s.look.shade='studio'
   },'commit',{panel:true})
   const active=ctx.s.head.lashes||'default'
@@ -72,6 +78,10 @@ export function lashPanel(ctx){
   if(enabled&&(active==='default'||m.get().bEnableGrooms))controls.append(
     m.field('UpperLength','Upper length'),m.field('LowerLength','Lower length'),
     m.field('FibreWidth','Thickness'),m.field('Curl'),m.field('Fan','Outer sweep'),m.field('Clumping'))
+  if(clay&&enabled){
+    const group=lashGroups[0]
+    controls.append(...group.controls.map(c=>clayControl(ctx,c,group.label)))
+  }
   if(enabled)controls.append(m.tint('DyeColor','Dye color'),div('lash-picker',pad,div('lash-fields',m.field('Melanin'),m.field('Redness'))),m.field('Roughness'))
   return div('makeup-panel creator-eye-panel lash-panel',controls)
 }
@@ -84,6 +94,8 @@ export function featurePanel(ctx){
     ctx.refreshDental();ctx.panel();ctx.repaint();ctx.focus(ctx.featureCrop())
   })
   const panel=div('param-body creator-eye-panel dental-panel',div('pad stack',switcher))
+  const clay=isClayV2(ctx.s.look)
+  if(clay)panel.classList.add('clay-design')
   if(lashes){panel.append(lashPanel(ctx));return panel}
   const data=()=>ctx.s.head.teeth
   const controls=ctx.body.head.teethControls
@@ -92,8 +104,9 @@ export function featurePanel(ctx){
     if(c.id==='variation')delete s.head.teeth.variant
     s.head.teeth[c.id]=Math.fround(v)
   },phase)
-  const field=c=>slider(ctx,c,()=>data()[c.id]??0,(n,p)=>write(c,n,p),{
-    places:c.id==='seed'?0:3,continuous:c.id!=='seed',saved:s=>s.head.teeth[c.id]??0,hover:on=>{
+  const fallback=id=>clay&&id==='jawOpen'?.72:0
+  const field=c=>slider(ctx,c,()=>data()[c.id]??fallback(c.id),(n,p)=>write(c,n,p),{
+    places:c.id==='seed'?0:3,continuous:c.id!=='seed',saved:s=>s.head.teeth[c.id]??fallback(c.id),hover:on=>{
       if(diagram[c.id]&&on)highlight(c.id)
     }
   })
@@ -199,6 +212,7 @@ export function featurePanel(ctx){
     }
     panel.append(section(ctx,'Dental identity',identity,true),
       section(ctx,'Bite and wear',controls.filter(c=>!['length','spacing','canine','variation'].includes(c.id)).map(field),true))
+    if(clay)panel.append(clayToothExtras(ctx))
   }
   return panel
 }

@@ -139,7 +139,7 @@ export async function loadHead(data,options={}){
   const support=createSupport(db,anchor)
   const sculpt=createAnatomy(db,anchor),jaw=jawFit(db,anchor),orbit=ocularFit(db,anchor)
   let socket,patches
-  const layout={dnaToAnchor:db.fit,lashBase:base.slice(LIDS*3),blinkLeft:db.raw.indexOf('eyeBlinkL'),blinkRight:db.raw.indexOf('eyeBlinkR'),teethBase:base.slice(HEAD*3,LEFT*3),eyeLeftBase:base.slice(LEFT*3,RIGHT*3),eyeRightBase:base.slice(RIGHT*3,LIDS*3),teeth:db.teethFaces,toothUV:db.toothUV,eyeLeft:db.eyeLeftFaces,eyeRight:db.eyeRightFaces,
+  const layout={rawNames:db.raw,dnaToAnchor:db.fit,lashBase:base.slice(LIDS*3),blinkLeft:db.raw.indexOf('eyeBlinkL'),blinkRight:db.raw.indexOf('eyeBlinkR'),teethBase:base.slice(HEAD*3,LEFT*3),eyeLeftBase:base.slice(LEFT*3,RIGHT*3),eyeRightBase:base.slice(RIGHT*3,LIDS*3),teeth:db.teethFaces,toothUV:db.toothUV,eyeLeft:db.eyeLeftFaces,eyeRight:db.eyeRightFaces,
     lashAtlas:{vertex:db.lashAtlasVertex,faces:db.lashAtlasFaces,uv:db.lashAtlasUV},
     strips:db.strips,stripCounts:db.stripCounts,stripTop:db.stripTop}
   layout.jaws=dentalFrames(db,layout.teethBase)
@@ -289,7 +289,8 @@ export async function loadHead(data,options={}){
       const part=(lo,hi)=>p.subarray(3*lo,hi===undefined?p.length:3*hi)
       const {jawOpen,...dentition}=settings.teeth??{}
       cached={brows:settings.anatomy,scale:clamp(Number(settings.scale??1),.75,1.3),anchor:part(0,HEAD),teeth:part(HEAD,LEFT),eyeLeft:part(LEFT,RIGHT),eyeRight:part(RIGHT,LIDS),
-        dentition:{...dentition,closedFrame},lashes:part(LIDS),lashStyle:settings.lashes??'default',inspectTeeth,raw,layout}
+        dentition:{...dentition,closedFrame},shapeValues:{...settings.values},smileStyle:settings.smileStyle,expression:{...expr},rawExpression:{...settings.rawExpression},
+        gaze:{lookX:expr?.lookX??0,lookY:expr?.lookY??0},lashes:part(LIDS),lashStyle:settings.lashes??'default',inspectTeeth,raw,layout}
       if(fieldState.levels)fields.set(cached.anchor,fieldState.levels)
       recipe={projected}
       geometryKey=key

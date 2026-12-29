@@ -1,3 +1,4 @@
+import {facePicker} from './face-picker.js'
 import {activePipeline,fillPipeline,previewMode,selectFillPipeline,pipelineValues,setPipelineValues} from '../studio/preview-pipelines.js'
 import {previewStyle,fillChoices,setPreviewStyle} from './preview-styles.js'
 import {currentQuality} from '../studio/quality.js'
@@ -18,12 +19,14 @@ export function pipelinePicker(ctx,watch,session){
     write(next)
     session.change('fill',next)
     sync()
+    syncFace()
   }
   const label='Fill render pipeline'
   const list=select(label,fillChoices,fillPipeline(read()).id,id=>edit(look=>selectFillPipeline(look,id)))
   const buttonEl=button('Settings',()=>pipelineDialog(ctx,session?{read,edit}:null),'SlidersHorizontal','secondary')
   buttonEl.setAttribute('aria-haspopup','dialog')
-  const face=toggle('Anime face rig',read().animeFace===true,v=>edit(look=>{look.animeFace=v}))
+  let syncFace
+  const face=facePicker(ctx,fn=>{syncFace=fn;watch(fn)},read,edit)
   const hint=info('Switch to Full to preview this renderer and adjust its settings.')
   const field=$('select',list)
   function sync(){
@@ -31,8 +34,6 @@ export function pipelinePicker(ctx,watch,session){
     if(field.value!==p.id)field.value=p.id
     const title=p.label+' settings'
     if(buttonEl.title!==title)attr(buttonEl,{title,'aria-label':title})
-    face.hidden=p.id!=='anime'||!ctx.body.head
-    $('input',face).checked=!!look.animeFace
     buttonEl.disabled=!session&&previewMode(look).id!=='studio'
     hint.hidden=!buttonEl.disabled
   }
@@ -47,7 +48,7 @@ export function pipelineDialog(ctx,session){
   const hasFace=session?look.animeFace&&ctx.body.head:ctx.stage.figure.animeFaceActive||ctx.stage.reference?.figure.animeFaceActive
   const scatterOff=p.id==='realistic'&&currentQuality(ctx.s.look.quality)?.flags.bSubsurfaceScattering===false
   const unavailable=f=>f.requiresAnimeFace&&!hasFace
-  const faceHint='Enable Anime face rig in Viewport settings → Advanced to adjust face shading.'
+  const faceHint='Choose Anime under Face rig in Viewport settings → Advanced to adjust face shading.'
   const refresh=[]
   const controls={watch(fn){refresh.push(fn);fn()}}
   let live=false

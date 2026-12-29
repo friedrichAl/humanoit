@@ -411,6 +411,16 @@ export async function createStage(host,body,{panOnDrag=false}={}){
     setCropDepth,get cropDepth(){return cropDepth},get cropGate(){return cropGate},
     get floors(){return reference?[floor.floor,reference.floor.floor]:[floor.floor]},
     get pipeline(){return pipeline},previewPipeline,
+    // Only adjacent speech samples share the same fitted body and styling.
+    // A refit, external draw or comparison falls back to the complete update.
+    updateClaySpeech(previous,next){
+      if(!ready||reference||previous!==state||!figure.clayFaceActive)return false
+      figure.updateClaySpeech(next,pipeline.look)
+      state=next
+      renderer.shadowMap.needsUpdate=true
+      render()
+      return true
+    },
     get baseDistance(){return baseDistance},get model(){return state},get look(){return appearance},get reference(){return reference},
     dispose(){
       viewport?.classList.remove('camera-gate');host.style.removeProperty('--gate')

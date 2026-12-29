@@ -1,4 +1,5 @@
 import {moods,solidBackdrop} from '../studio/rig-light.js'
+import {assertClayOutput} from './clay-output.js'
 import {preference} from './preferences.js'
 import {Vector2} from 'three'
 
@@ -71,6 +72,7 @@ export function thumbnail(ctx){
 }
 export function capture(ctx,{size=preference('captureSize'),transparent=preference('transparentPNG')}={}){
   return new Promise((resolve,reject)=>{
+    assertClayOutput(ctx,'png')
     const {stage}=ctx,{renderer}=stage
     const res=[2048,3840,6144].includes(size)?Math.min(size,renderer.capabilities.maxTextureSize):0
     const floors=stage.floors||[stage.floor.floor],show=floors.map(floor=>floor.visible)

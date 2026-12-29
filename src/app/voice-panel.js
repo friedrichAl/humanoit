@@ -2,6 +2,8 @@ import {ensureCompanion,localFetch} from '../platform/companion.js'
 import {attr,button,div,download,h,icon,info,pressed,readFile,select,slug,span,titleRow,toggle,tool} from './ui.js'
 import {getAsset,saveAsset} from './storage.js'
 import {readVoice,voiceSlot,voiceRate,voiceFps,maxVoiceBytes,maxVoiceSeconds,waveform} from '../motion/voice.js'
+import {isClayV2} from './clay-guard.js'
+import {bakeCues} from '../motion/voice-cues.js'
 import './voice.css'
 
 const accept='audio/*,.wav,.mp3,.m4a,.ogg,.flac,.aac,.webm'
@@ -11,9 +13,9 @@ function timecode(t){
 }
 const basename=name=>name.replace(/\.[^.]+$/,'')||name
 
-async function bake(ctx,file){
+async function bake(ctx,file,cues){
   if(!file.size||file.size>maxVoiceBytes)throw Error('Choose a nonempty audio file up to 64 MiB.')
-  if(!await ensureCompanion('voice'))return
+  if(!cues&&!await ensureCompanion('voice'))return
   const bytes=await file.arrayBuffer()
   const decoder=new OfflineAudioContext(1,1,voiceRate)
   const recording=await decoder.decodeAudioData(bytes.slice(0)).catch(()=>{throw Error('Cannot read this audio. Try WAV or MP3.')})
@@ -24,15 +26,7 @@ async function bake(ctx,file){
     for(let i=0;i<input.length;i++)mono[i]+=input[i]/recording.numberOfChannels
   }
   const peaks=waveform(mono)
-  ctx.dom.busy.textContent='Baking facial animation with MetaHuman…'
-  const response=await localFetch('voice','/api/voice/bake',{
-    method:'POST',headers:{'Content-Type':'application/octet-stream'},body:mono
-  },{interactive:false})
-  if(!response.ok||response.headers.get('Content-Type')!=='application/octet-stream'){
-    const reason=response.headers.get('Content-Type')==='text/plain'&&await response.text()
-    throw Error(reason||'Check that the local voice service is running and try again.')
-  }
-  const pack=new Uint8Array(await response.arrayBuffer())
+  const pack=cues?bakeCues(cues,mono.length):await solve(ctx,mono)
   const {length}=readVoice(pack,ctx.body.head.rawControls)
   if(length!==mono.length/voiceRate)throw Error('The baked animation does not match the recording.')
   const data=new Uint8Array(pack.length+bytes.byteLength)
@@ -41,8 +35,20 @@ async function bake(ctx,file){
   return saveAsset(data,file.name.trim()||'Voice',{duration:length,peaks,mime})
 }
 
+async function solve(ctx,mono){
+  ctx.dom.busy.textContent='Baking facial animation with MetaHuman…'
+  const response=await localFetch('voice','/api/voice/bake',{
+    method:'POST',headers:{'Content-Type':'application/octet-stream'},body:mono
+  },{interactive:false})
+  if(!response.ok||response.headers.get('Content-Type')!=='application/octet-stream'){
+    const reason=response.headers.get('Content-Type')==='text/plain'&&await response.text()
+    throw Error(reason||'Check that the local voice service is running and try again.')
+  }
+  return new Uint8Array(await response.arrayBuffer())
+}
+
 export function voiceLibrary(ctx){
-  let key,rate=1,loop=false
+  let key,rate=1,loop=false,strength=1,eyeMode='conversation'
   const current=()=>ctx.s.attachments[key]
   const configure=audio=>{audio.loop=loop;audio.playbackRate=rate}
   async function load(){
@@ -70,23 +76,39 @@ export function voiceLibrary(ctx){
     })
   }
   function panel(area,api){
+    const clay=isClayV2(ctx.s.look)
+    let cues
     const items=Object.entries(ctx.s.attachments).filter(([slot])=>voiceSlot(slot)).reverse()
     if(!current())key=items[0]?.[0]
     const item=current()
     async function add(file){
       if(!file||ctx.loading||!area.isConnected)return
       api.stop()
-      const entry=await ctx.task('Reading recording…',()=>bake(ctx,file))
+      const entry=await ctx.task('Reading recording…',()=>bake(ctx,file,cues))
       if(!entry)return
       key='voice_'+entry.id
       ctx.edit(s=>{s.attachments[key]=entry},'commit',{scene:false,panel:true})
       ctx.focus('head')
       api.start(0,0)
-      ctx.notify('Preparing full animation. Save the project to keep this recording.')
+      ctx.notify(clay?'Voice preview ready. Save the project to keep this recording.':'Preparing full animation. Save the project to keep this recording.')
     }
     const upload=button('Upload and bake voice',async()=>add(await readFile(accept)),'Upload','primary fill')
-    const intro=div('pad stack voice-import',titleRow('MetaHuman Animator'),upload,
-      info('Drop an audio file here or choose a recording. Bakes face, body, clothes and hair locally. Up to 10 minutes and 64 MiB.'))
+    const intro=div('pad stack voice-import',titleRow(clay?'Clay v2 · Lip-sync':'MetaHuman Animator'),upload,
+      info(clay?'Choose audio for a local Companion solve, or load timed cues first to skip Companion. Up to 10 minutes and 64 MiB.':'Drop an audio file here or choose a recording. Bakes face, body, clothes and hair locally. Up to 10 minutes and 64 MiB.'))
+    if(clay){
+      const cueButton=button('Load mouth cues (JSON)',async()=>{
+        if(cues){cues=null;cueButton.textContent='Load mouth cues (JSON)';return}
+        const file=await readFile('.json')
+        if(!file)return
+        try{
+          if(file.size>4*1024*1024)throw Error('Choose a cue file up to 4 MiB.')
+          const data=JSON.parse(await file.text())
+          if(!Array.isArray(data?.mouthCues)||!data.mouthCues.length)throw Error('Expected a nonempty mouthCues array.')
+          cues=data;cueButton.textContent='Clear cues · '+file.name
+        }catch(e){ctx.error(e)}
+      },'','secondary fill')
+      intro.append(cueButton,info('Rhubarb mouthCues: start and end in seconds, value A–H or X. Then choose the matching recording.'))
+    }
     area.append(intro)
     area.ondragover=e=>{if(e.dataTransfer.types.includes('Files')){e.preventDefault();intro.classList.add('dragging')}}
     area.ondragleave=e=>{if(!area.contains(e.relatedTarget))intro.classList.remove('dragging')}
@@ -129,6 +151,11 @@ export function voiceLibrary(ctx){
     const meter=span('motion-frames')
     const transport=div('motion-transport voice-player',div('split',clock,meter),wave,controls)
     const main=div('pad stack motion-main',div('motion-title',div('voice-title',track,label),focus),transport,keep)
+    if(clay)main.append(select('Speech blend',[[1,'Full speech'],[.75,'75% speech'],[.5,'50% speech'],[.25,'25% speech'],[0,'Original expression']],strength,v=>{
+      strength=+v;api.remix()
+    }),select('Dialogue eyes',[['conversation','Conversational eyes'],['locked','Blink · hold gaze'],['recorded','Recorded eyes only']],eyeMode,v=>{
+      eyeMode=v;api.remix()
+    }),info('Camera tracking and gaze targets keep control of eye direction.'),info('Preview only. Speech blends with your Face expression. Stop restores it; Keep commits the current pose.'))
     area.append(main)
     const list=div('stack')
     for(const [slot,take] of items){
@@ -149,7 +176,7 @@ export function voiceLibrary(ctx){
       info('Save the project to keep the original sound and baked animation together.')))
     const exportButton=button('Export GLB and audio',exportTake,'Download','secondary fill')
     exportButton.disabled=item.duration>180
-    area.append(div('pad stack',exportButton,info(exportButton.disabled?'GLB export supports up to 3 minutes. The full take stays in your project.':'ZIP includes the animated rig and original recording as separate files. Simulated garments are omitted.')))
+    if(!clay)area.append(div('pad stack',exportButton,info(exportButton.disabled?'GLB export supports up to 3 minutes. The full take stays in your project.':'ZIP includes the animated rig and original recording as separate files. Simulated garments are omitted.')))
     let filled=0
     return ()=>{
       const {active,playing,loading,time,measuredRate,cached,buffering}=api.state()
@@ -171,5 +198,5 @@ export function voiceLibrary(ctx){
       while(filled>next)bars.children[--filled].classList.remove('played')
     }
   }
-  return {panel,load,configure,get item(){return current()}}
+  return {panel,load,configure,get strength(){return strength},get eyeMode(){return eyeMode},get item(){return current()}}
 }

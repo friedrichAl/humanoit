@@ -85,7 +85,7 @@ export function openPreview(body,model,items,client,info,first,prepareOrder){
   // Face attachment systems use buffer identity as their change signal.
   const parts=['anchor','teeth','eyeLeft','eyeRight','lashes']
   const heads=[0,1].map(()=>{
-    const h={...model.head,raw:model.head.raw.slice()}
+    const h={...model.head,baseRaw:model.head.raw,raw:model.head.raw.slice()}
     for(const key of parts)h[key]=new Float32Array(h[key].length)
     return h
   })
@@ -314,6 +314,11 @@ export function openPreview(body,model,items,client,info,first,prepareOrder){
       h.brows=next.head.brows
       h.dentition=next.head.dentition
       h.lashStyle=next.head.lashStyle
+      h.baseRaw=next.head.raw
+      h.expression=next.head.expression
+      h.rawExpression=next.head.rawExpression
+      h.gaze=next.head.gaze
+      h.shapeValues=next.head.shapeValues
     }
   }
   function dispose(){client.release();release()}

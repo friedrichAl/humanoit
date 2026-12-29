@@ -1,3 +1,4 @@
+import {copyClayAppearance} from './clay-presets.js'
 import {digitControls} from '../extremities/index.js'
 import {normalizeProject,labelOf} from './storage.js'
 import {stateFor} from './runtime.js'
@@ -23,7 +24,10 @@ export function applyParts(current,source,part){
     state.head={...copy(source.head),expression,rawExpression}
     if(teeth?.jawOpen!=null)(state.head.teeth??={}).jawOpen=teeth.jawOpen
     else if(state.head.teeth)delete state.head.teeth.jawOpen
-    if(source.look.animeFace)state.look.animeFace=true
+    copyClayAppearance(state,source)
+    if(source.look.clayFace)state.look.clayFace=true
+    else delete state.look.clayFace
+    if(!source.look.clayFace&&source.look.animeFace)state.look.animeFace=true
     else delete state.look.animeFace
     attachment(state,source,'face')
   }

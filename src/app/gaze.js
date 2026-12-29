@@ -2,15 +2,7 @@ import {h,div,span,attr,clamp,button} from './ui.js'
 import {allExpressionPresets} from '../head/catalog.js'
 import './gaze.css'
 
-// The rig labels horizontal motion from the subject's point of view.
-export function setGaze(head,x,y){
-  if(typeof head.expression==='string')head.expression={...allExpressionPresets[head.expression]?.values}
-  head.expression??={}
-  Object.assign(head.expression,{lookX:x,lookY:y})
-  for(const key of Object.keys(head.rawExpression||{})){
-    if(/^(CTRL_expressions\.)?eyeLook(Up|Down|Left|Right)[LR]$/.test(key))delete head.rawExpression[key]
-  }
-}
+export {setGaze} from './gaze-state.js'
 
 export function gazePad(read,change){
   const dot=span('gaze-dot')

@@ -4,13 +4,13 @@ import {download} from '../app/download.js'
 import {skinValues,readSkinFile} from './file.js'
 export {skinValues}
 import {inspectCheek} from './focus.js'
-import {skinGroups,skinDefaults,skinLibrary,tones,finishes,views,applyFinish} from './parameters.js'
+import {inspectorGroups,skinDefaults,skinLibrary,tones,finishes,views,applyFinish} from './parameters.js'
 
 // Inspector state is local. Diagnostic channels never go into a saved look.
-export function skinPanel({read,change,base,saved,resetLabel,focus,stage,view,onMacro,packages,open=new Map()}){
+export function skinPanel({bodyOnly=false,read,change,base,saved,resetLabel,focus,stage,view,onMacro,packages,open=new Map()}){
   const root=document.createElement('div')
   const epic=stage.figure.body.engine==='epic'
-  const groups=skinGroups.filter(g=>epic||g.name!=='Body detail')
+  const groups=inspectorGroups(bodyOnly,epic)
   root.className='skin-panel'
   root.innerHTML=`
     <div class="sk-intro">
@@ -61,8 +61,8 @@ export function skinPanel({read,change,base,saved,resetLabel,focus,stage,view,on
     one('.sk-library').classList.toggle('sk-inactive',s.skinLibrary==='procedural')
     textureChanged()
     const remove=one('.sk-map')
-    remove.disabled=!look.faceMap
-    remove.textContent=look.faceMap?'Remove photo detail':'No photo detail yet'
+    if(remove)remove.disabled=!look.faceMap
+    if(remove)remove.textContent=look.faceMap?'Remove photo detail':'No photo detail yet'
     color.value=s.skin||base()
     one('output').textContent=color.value.toUpperCase()
     chips.forEach((b,i)=>b.setAttribute('aria-pressed',tones[i]===color.value))
@@ -107,7 +107,7 @@ export function skinPanel({read,change,base,saved,resetLabel,focus,stage,view,on
   bind(color,look=>look.skin=color.value)
   chips.forEach((b,i)=>b.onclick=()=>edit(look=>look.skin=tones[i]))
   finish.onchange=()=>{const key=finish.value;edit(look=>applyFinish(look,key))}
-  one('.sk-map').onclick=()=>edit(look=>{delete look.faceMap})
+  if(!bodyOnly)one('.sk-map').onclick=()=>edit(look=>{delete look.faceMap})
   one('.sk-reset').onclick=()=>{diagnostic(0);edit(look=>Object.assign(look,saved?skinValues(saved()):{...skinDefaults,skinLibrary:'procedural',skin:base(),faceMap:null}))}
   all('details').forEach((box,i)=>{
     const {name,controls}=groups[i]
@@ -172,6 +172,11 @@ export function skinPanel({read,change,base,saved,resetLabel,focus,stage,view,on
   save.onclick=()=>{
     const data=JSON.stringify({format:'humanoit-skin-1',skin:skinValues(read())},null,2)
     download(data,'Humanoit-skin.json','application/json')
+  }
+  if(bodyOnly){
+    // Whole-skin imports, finishes and resets include parked facial settings.
+    for(const el of all('[data-zoom=head],[data-zoom=macro],.sk-reset,.sk-files'))el.remove()
+    finish.closest('label').remove()
   }
   refresh()
   return {root,refresh,clearView:()=>{

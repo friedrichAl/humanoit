@@ -91,6 +91,11 @@ const groups={
 export const skinGroups=Object.entries(groups).map(([name,list])=>({name,controls:list.map(
   ([id,label,initial,tip,min=0,max=100,step=1,unit='%'])=>({id,label,default:initial,tip,min,max,step,unit})
 )}))
+export function inspectorGroups(bodyOnly,epic){
+  const faceOnly=['skinFlush','skinEye','skinZone','skinCheekOil','skinPoreZone','skinLines','skinClusters','skinFreckles']
+  return skinGroups.filter(g=>epic||g.name!=='Body detail').filter(g=>!bodyOnly||g.name!=='Photo detail')
+    .map(g=>bodyOnly?{...g,controls:g.controls.filter(c=>!faceOnly.includes(c.id))}:g)
+}
 export const skinControls=skinGroups.flatMap(g=>g.controls)
 export const skinDefaults=Object.fromEntries(skinControls.map(c=>[c.id,c.default]))
 // Both relief choices use the same three files and share a GPU texture.

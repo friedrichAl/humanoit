@@ -41,6 +41,7 @@ export default defineConfig(async ({mode,command})=>{
       if(plugin.configureServer)plugin.configurePreviewServer=plugin.configureServer
     }
   }
+  if(web&&command==='serve'&&(process.env.HUMANOIT_CLAY_GLB||process.env.HUMANOIT_V15_GLB))plugins.unshift((await import('./services/clay-local.mjs')).clayLocal(process.env.HUMANOIT_CLAY_GLB))
   return {
     // A local assistant must use the bridge belonging to this dev checkout.
     // Never emit workstation paths in distributions.

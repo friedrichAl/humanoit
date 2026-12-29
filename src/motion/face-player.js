@@ -11,7 +11,7 @@ export function facePlayer(b,m,settings,bodyMoves=false){
   const first=deform(base.raw),vertices=first.slice()
   const offsets=[['anchor',0],['teeth',HEAD],['eyeLeft',LEFT],['eyeRight',RIGHT],['lashes',LIDS]]
   const frames=[0,1].map(()=>{
-    const frame={...base}
+    const frame={...base,baseRaw:base.raw}
     for(const [name] of offsets)frame[name]=base[name].slice()
     return frame
   })

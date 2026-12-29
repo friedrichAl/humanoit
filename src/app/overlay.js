@@ -1,3 +1,4 @@
+import {isClayV2} from './clay-guard.js'
 import {viewportCursor} from './viewport-cursor.js'
 import {smoothingStroke,smoothZone} from '../head/smoothing.js'
 import {pickFaceVertex,trackFaceBrush} from './face-brush.js'
@@ -186,7 +187,7 @@ export function overlay(ctx,root){
     return out+focus
   }
   function head(){
-    if(ctx.tab!=='Face')return ''
+    if(ctx.tab!=='Face'||isClayV2(ctx.s.look))return ''
     const m=ctx.model,b=ctx.body
     if((ctx.sub==='Shape'||ctx.sub==='Precision')&&!ctx.comparing){
       const project=id=>point(m.positions,id)
@@ -278,9 +279,10 @@ export function overlay(ctx,root){
     if(ctx.dom.references.active)return ctx.dom.references.paintRig()
     width=svg.clientWidth;height=svg.clientHeight;position=ctx.stage.figure.group.position
     svg.innerHTML=ctx.fullImage||blocksRigEdit(ctx.s,ctx.tab,ctx.sub)?'':ruler()+tapes()+skeleton()+bodyRegions()+head()+digitMeasure()+wheel
-    root.classList.toggle('adding',ctx.tab==='Face'&&['Sculpt','Precision'].includes(ctx.sub)&&ctx.adding)
+    root.classList.toggle('adding',!isClayV2(ctx.s.look)&&ctx.tab==='Face'&&['Sculpt','Precision'].includes(ctx.sub)&&ctx.adding)
   }
   function blendDrag(event,region=null){
+    const face=ctx.tab==='Face'
     const both=event.shiftKey&&(event.ctrlKey||event.metaKey)
     const drag=both?pairedDrag(ctx,ctx.blendDrag?.keys):region?regionDrag(ctx,region):ctx.blendDrag
     if(!drag)return
@@ -292,6 +294,7 @@ export function overlay(ctx,root){
     let updated=false
     const move=e=>{
       if(e.pointerId!==event.pointerId)return
+      if(face&&isClayV2(ctx.s.look))return
       const dx=(e.clientX-event.clientX)/r,dy=(e.clientY-event.clientY)/r
       const length=Math.hypot(dx,dy)
       if(!updated&&length*r<3)return
@@ -316,6 +319,7 @@ export function overlay(ctx,root){
       window.removeEventListener('pointerup',end);window.removeEventListener('pointercancel',end)
       window.removeEventListener('blur',end);window.removeEventListener('keydown',end,true)
       orbit.enabled=enabled;dragging=false;wheel=''
+      if(face&&isClayV2(ctx.s.look))return paint()
       if(e.type!=='pointerup')drag.cancel?.()
       else if(updated)drag.apply(drag.read(),'end')
       else if(region&&!both)ctx.pickRegion?.(region)
@@ -328,6 +332,7 @@ export function overlay(ctx,root){
   function markerDrag(event){
     if(event.button!==0)return
     if(event.target.dataset.poseHandle||event.target.dataset.bone||event.target.dataset.joint||event.target.classList.contains('joint-hit'))return pose.pointerDown(event)
+    if(ctx.tab==='Face'&&isClayV2(ctx.s.look))return
     if(event.target.dataset.precision){
       event.preventDefault();event.stopPropagation()
       const vertex=+event.target.dataset.precision
@@ -340,6 +345,7 @@ export function overlay(ctx,root){
       orbit.enabled=false;dragging=true
       const drag=e=>{
         if(e.pointerId!==event.pointerId)return
+        if(isClayV2(ctx.s.look))return
         const d=delta(e)
         if(ctx.pending||Math.hypot(...d)>.025)movePoint(ctx,start,d)
       }
@@ -350,7 +356,7 @@ export function overlay(ctx,root){
         window.removeEventListener('pointercancel',finish)
         window.removeEventListener('blur',finish)
         orbit.enabled=enabled;dragging=false
-        if(ctx.pending)ctx.edit(()=>{},'end')
+        if(!isClayV2(ctx.s.look)&&ctx.pending)ctx.edit(()=>{},'end')
       }
       window.addEventListener('pointermove',drag)
       window.addEventListener('pointerup',finish)
@@ -388,6 +394,7 @@ export function overlay(ctx,root){
     if(dragKey)paint()
     const move=e=>{
       if(e.pointerId!==event.pointerId)return
+      if(isClayV2(ctx.s.look))return
       if(axis){edited=!!axis(e)||edited;return}
       const d=screen(e)
       if(!edited&&Math.hypot(...d)<.025)return
@@ -406,6 +413,7 @@ export function overlay(ctx,root){
       window.removeEventListener('pointercancel',end)
       window.removeEventListener('blur',end);window.removeEventListener('keydown',end,true)
       orbit.enabled=enabled;dragging=false;dragKey=undefined
+      if(isClayV2(ctx.s.look))return paint()
       if(edited&&e.type!=='pointerup'&&ctx.pending){
         ctx.s.head=ctx.pending.s.head;ctx.pending=null
         ctx.draw();ctx.panel(true);ctx.repaint()
@@ -418,7 +426,7 @@ export function overlay(ctx,root){
   }
   svg.addEventListener('pointerdown',markerDrag)
   function canBrush(){
-    return ctx.adding&&ctx.tab==='Face'&&ctx.sub==='Precision'&&ctx.precision?.mode==='Smooth'&&
+    return ctx.adding&&!isClayV2(ctx.s.look)&&ctx.tab==='Face'&&ctx.sub==='Precision'&&ctx.precision?.mode==='Smooth'&&
       !ctx.loading&&!ctx.fullImage&&!ctx.comparing&&!ctx.dom.references.active&&!blocksRigEdit(ctx.s,ctx.tab,ctx.sub)
   }
   function brushPick(x,y,r=root.getBoundingClientRect()){
@@ -481,7 +489,7 @@ export function overlay(ctx,root){
     })
   }
   function add(event){
-    if(!ctx.adding||ctx.tab!=='Face'||ctx.sub!=='Precision'||dragging||event.button!==0||event.target.tagName!=='CANVAS')return
+    if(!ctx.adding||isClayV2(ctx.s.look)||ctx.tab!=='Face'||ctx.sub!=='Precision'||dragging||event.button!==0||event.target.tagName!=='CANVAS')return
     if(ctx.loading||ctx.fullImage||ctx.comparing||ctx.dom.references.active||blocksRigEdit(ctx.s,ctx.tab,ctx.sub))return
     const brush=ctx.precision.mode==='Smooth'
     if(brush&&(event.altKey||event.isPrimary===false))return

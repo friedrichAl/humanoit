@@ -431,6 +431,7 @@ function pharynx(){
   return {positions,idx,colors,tissue}
 }
 // Continuous variations also accept the numbered presets in older projects.
+export {style as dentalStyle}
 function style(teeth){
   const {variation=0,variant,roundness=0,irregularity=0,seed=0,wear=0}=teeth
   const sample=(n,k)=>n===0?0:sin(n*1.43+k*2.72)

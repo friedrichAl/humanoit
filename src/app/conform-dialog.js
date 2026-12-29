@@ -1,5 +1,6 @@
 import {writeCharacterFile} from '../epic/package-writer.js'
 import {confirmExport} from './download.js'
+import {assertClayOutput} from './clay-output.js'
 import './conform.css'
 import {slots} from '../conform/topology.js'
 import {readGeometry} from '../conform/geometry.js'
@@ -19,6 +20,7 @@ export async function conformDialog(ctx,modal,first){
   const run=button('Conform',apply,'Check','primary')
   const cancel=button('Cancel',close,'','secondary')
   const save=button('Template meshes',()=>guard(async()=>{
+    assertClayOutput(ctx,'templates')
     if(!await confirmExport())return message('Download cancelled.')
     const {bytes,suffix,type}=await writeCharacterFile(ctx,'templates')
     if(!await download(bytes,slug(ctx.s.name)+suffix,type))return message('Download cancelled.')

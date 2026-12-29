@@ -1,3 +1,7 @@
+import {isClayV2,clayOnlyBlocked} from './clay-guard.js'
+import {applyClayDesign} from './clay-presets.js'
+import {migrateClayPose} from './clay-expression.js'
+import {clayDentalLook} from './clay-controls.js'
 import {prepareAtlas} from '../head/tissue/atlas/index.js'
 import {directLibrary} from '../platform/library-cache.js'
 import {addGarmentPreset} from '../clothing/atelier.js'
@@ -60,6 +64,7 @@ const ctx={
   bindControl(...args){bindControl(ctx,...args)},
   creatorSequence:params.has('clip')?false:params.get('sequences')==='creator'||params.get('source')==='creator'?true:undefined,
   undo:[],redo:[],pending:null,open:new Map(),watchers:[],saved:[],origin:null,
+  get clayVisible(){return ctx.stage?.figure?.clayFaceActive===true},
   get saveId(){return ctx.origin?.id},
   get isolatedHands(){return ctx.crop==='handPair'&&ctx.stage?.cropDepth>0},
   get resetLabel(){return ctx.saveId||ctx.origin?.file?'last save':'starting point'},
@@ -125,6 +130,11 @@ const ctx={
       posePreview:dragging?ctx.bodyPreview.pose:undefined,
       blendPreview:dragging?blendPreview:undefined
     })
+    if(ctx.s.look.clayFace){
+      ctx.gazeGoal=null
+      if(ctx.marker!=null){ctx.marker=null;ctx.inspector.select(null)}
+    }
+    ctx.drawnClayMode=ctx.clayMode()
     ctx.drawnDentalPose=pose
     ctx.model=m
     if(ranges)ctx.cachedBounds=ctx.tab==='Body'&&ctx.sub==='Blend'?null:ctx.rangeTable()
@@ -142,7 +152,9 @@ const ctx={
     }
     const simulate=!dragging&&(ctx.dynamics.active()||preview.clothing!==false&&ctx.dynamics.hasGarments())
     const shown=simulate&&!ctx.motion.active?ctx.dynamics.update(m,0,true):m
-    if(!ctx.footLift.active||!dragging)ctx.stage.update(shown,preview,fit)
+    const visible=ctx.clayVisible
+    if(!ctx.footLift.active||!dragging)ctx.stage.update(shown,clayDentalLook(preview,ctx.drawnClayMode,ctx.s.head?.teeth?.jawOpen),fit)
+    if(visible!==ctx.clayVisible&&isClayV2(ctx.s.look)&&!ctx.loading)ctx.panel(true)
     if(ctx.footLift.active)ctx.footLift.update(shown,dragging)
     ctx.motion?.refresh()
   },
@@ -174,7 +186,12 @@ const ctx={
     const end=phase!=='drag',{panel,measure,resetFit,scene=true,range,fit}=options
     try{
       const goal=ctx.gazeGoal
+      const wasClay=isClayV2(ctx.s.look)
       write(ctx.s)
+      if(!wasClay&&isClayV2(ctx.s.look)){
+        migrateClayPose(ctx.s)
+        if(ctx.s.look.clayDesign)applyClayDesign(ctx.s,ctx.s.look.clayDesign)
+      }
       // Gaze edits can come from Eyes, Expression, Precision or the raw rig.
       if(goal&&goal===ctx.gazeGoal&&gazeChanged(ctx.pending.s.head,ctx.s.head))ctx.gazeGoal=null
       if(isRigged(ctx.pending.s)&&identityKey(ctx.s)!==identityKey(ctx.pending.s)){
@@ -241,7 +258,7 @@ const ctx={
       }
       const adjust=end&&(range||measure||ctx.rebounds)
       if(scene&&end&&pose&&ctx.supports?.size)applySupports(ctx)
-      if(scene&&end&&ctx.gazeGoal&&(pose||ctx.tab==='Body'||ctx.s.pose!==ctx.pending.s.pose))aimAtTarget(ctx)
+      if(scene&&end&&!ctx.s.look.clayFace&&ctx.gazeGoal&&(pose||ctx.tab==='Body'||ctx.s.pose!==ctx.pending.s.pose))aimAtTarget(ctx)
       if(scene)ctx.draw(!!fit,measure&&!resetFit,adjust,bodyEditing,options.blendPreview)
       else if(adjust)ctx.cachedBounds=ctx.rangeTable()
       // A slider release is another solve. Preserve its result even after
@@ -335,7 +352,7 @@ const ctx={
     ctx.tab=validTab(tab||ctx.tab,state)?tab||ctx.tab:'Body'
     const list=pages(ctx)[ctx.tab]
     ctx.sub=list.includes(sub)?sub:list.includes(ctx.sub)?ctx.sub:list[0]
-    if(ctx.tab==='Face'&&['Sculpt','Transform','Blend'].includes(ctx.sub))await Promise.all([ctx.body.head.enableCreator(),ctx.body.head.enablePicking()])
+    if(!ctx.s.look.clayFace&&ctx.tab==='Face'&&['Sculpt','Transform','Blend'].includes(ctx.sub))await Promise.all([ctx.body.head.enableCreator(),ctx.body.head.enablePicking()])
     if(ctx.s.engine!=='epic'&&ctx.collection!=='saved')ctx.collection='studio'
     if(!keep&&!restore&&!id){
       const type=ctx.library?.get(ctx.s.preset)?.kind
@@ -617,7 +634,12 @@ const ctx={
     if(ctx.tab==='Face'&&ctx.sub==='Features')return ctx.featureTool==='lashes'?'eyes':'mouth'
     if(ctx.tab==='Hair'&&ctx.sub==='Brows & lashes')return 'eyes'
   },
+  clayMode(){
+    const {clayFace,clayV15}=ctx.s.look
+    return clayFace&&clayV15&&!ctx.suspendDental&&ctx.teethVisible!==false&&ctx.featureCrop()==='mouth'?ctx.dentalPose||'inspect':''
+  },
   showDental(){
+    if(ctx.s.look.clayFace&&ctx.s.look.clayV15)return false
     const teeth=ctx.tab==='Style'&&ctx.sub==='Textures'&&ctx.textureTeeth===true
     return ctx.s.engine==='epic'&&!ctx.suspendDental&&(teeth||ctx.featureCrop()==='mouth'&&ctx.teethVisible!==false)
   },
@@ -629,11 +651,11 @@ const ctx={
   },
   refreshDental(){
     const pose=ctx.previewDentalPose()
-    if(ctx.drawnDentalPose!==pose||!!ctx.model?.head?.inspectTeeth!==(ctx.showDental()&&!pose))ctx.draw()
+    if(ctx.drawnClayMode!==ctx.clayMode()||ctx.drawnDentalPose!==pose||!!ctx.model?.head?.inspectTeeth!==(ctx.showDental()&&!pose))ctx.draw()
   },
   prepareSculpt(){
     const head=ctx.body.head
-    if(ctx.tab==='Face'&&['Sculpt','Transform','Blend'].includes(ctx.sub)&&head&&(!head.direct||!head.picker)){
+    if(!ctx.s.look.clayFace&&ctx.tab==='Face'&&['Sculpt','Transform','Blend'].includes(ctx.sub)&&head&&(!head.direct||!head.picker)){
       return ctx.task('Preparing Creator landmarks…',async()=>{
         await Promise.all([head.enableCreator(),head.enablePicking()])
         ctx.panel(true);ctx.repaint()
@@ -692,6 +714,7 @@ const ctx={
     ctx.repaint()
   },
   markerList(){
+    if(ctx.s.look.clayFace)return []
     return ctx.sub==='Sculpt'?ctx.body.head.markers(ctx.s.head):ctx.body.head.gizmos
   },
   markerLimits(mark,field,i,sculpt=ctx.sub==='Sculpt'){
@@ -703,12 +726,14 @@ const ctx={
     return rot?[l.minRotation[i],l.maxRotation[i]]:[l.min[i],l.max[i]]
   },
   selectMarker(id,orient){
+    if(ctx.s.look.clayFace)return
     ctx.marker=id;ctx.globalBlend=id==='global'
     ctx.inspector.select(markerProperties(ctx,id))
     if(orient&&/back|occip/i.test(id))ctx.view.orient('back')
     ctx.panel(true);ctx.repaint()
   },
   changeLandmark(vertex,add){
+    if(ctx.s.look.clayFace)return
     if(ctx.loading||ctx.tab!=='Face'||ctx.sub!=='Sculpt'||isRigged(ctx.s))return
     ctx.adding=false
     ctx.edit(s=>ctx.body.head.writeLayout(s.head,vertex,add),'commit',{panel:true})
@@ -716,12 +741,14 @@ const ctx={
     if(mark)ctx.selectMarker(mark.id,false)
   },
   toggleMarkerPin(id){
+    if(ctx.s.look.clayFace)return
     ctx.edit(s=>{
       const a=s.head.pins,p=a.indexOf(id)
       if(p<0)a.push(id);else a.splice(p,1)
     },'commit',{panel:true})
   },
   setMarker(s,mark,field,value,soft=false,sculpt=ctx.sub==='Sculpt'){
+    if(s.look.clayFace)return
     const h=s.head
     if(sculpt)return ctx.body.head.stroke(h,ctx.pending.s.head,mark,value)
     ctx.body.head.editRegion(h,ctx.pending.s.head,mark,field,value,soft)
@@ -767,9 +794,10 @@ const ctx={
     },'commit',{measure:true,panel:true,resetFit:true})
   },
   resetPart(all=false){
+    if(!all&&isClayV2(ctx.s.look)&&clayOnlyBlocked(ctx.tab,ctx.sub))return ctx.notify('Switch to Human to reset these controls.')
     if(ctx.hairPreview)return ctx.notify('Apply or leave the hairstyle preview before resetting.')
     const tab=ctx.tab,base=ctx.origin.state
-    const label=all?'Project':tab==='Hair'?ctx.sub:tab
+    const label=all?'Project':tab==='Hair'||isClayV2(ctx.s.look)&&['Eyes','Face','Style'].includes(tab)?ctx.sub:tab
     return ctx.task('Resetting '+label+'…',async()=>{
       const current=ctx.snapshot()
       const state=all?clone(base):restoreTab(clone(current),base,tab,ctx.sub,ctx.body.head)
@@ -781,7 +809,7 @@ const ctx={
 }
 ctx.footLift=footLift(ctx)
 ctx.eyes=eyePlayback(()=>ctx.stage.renderer.domElement,sample=>{
-  if(!ctx.stage||ctx.loading&&sample||ctx.motion?.active||ctx.model?.head?.inspectTeeth)return
+  if(!ctx.stage||ctx.s?.look.clayFace||ctx.loading&&sample||ctx.motion?.active||ctx.model?.head?.inspectTeeth)return
   if(ctx.stage.figure.animateEyes(sample,ctx.s.head)){
     ctx.stage.renderer.shadowMap.needsUpdate=true
     ctx.stage.render()

@@ -323,6 +323,10 @@ export function bindRuntime(ctx){
       const state=ctx.s.engine==='epic'?ctx.snapshot():project('neutral')
       state.head={...faceSettings(),...result.head}
       delete state.look.animeFace
+      delete state.look.clayFace
+      delete state.look.clayV15
+      delete state.look.clayControls
+      delete state.look.clayDesign
       state.attachments.face=metadata
       return {state,tab:'Face',message:'Face loaded · '+result.name}
     }

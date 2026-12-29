@@ -1,3 +1,4 @@
+import {clayOutputIssue} from './clay-output.js'
 import {assetTerms} from './asset-terms.js'
 import {showAbout} from './about.js'
 import {settingsDialog} from './settings/dialog.js'
@@ -174,6 +175,11 @@ export function bindDialogs(ctx){
     await ctx.replace(state,{tab:'Face',sub:'Precision'})
     ctx.notify('Applied '+doc.name)
   }
+  function downloadFace(){
+    const issue=clayOutputIssue(ctx,'faceState')
+    if(issue)return ctx.notify(issue)
+    return download(faceJSON(faceDocument(ctx.s.head,ctx.s.look,ctx.s.name)),slug(ctx.s.name)+'.face.json','application/json')
+  }
   ctx.faceFiles=()=>{
     const {main,close}=modal('Face files')
     main.append(action('Import face','Open a .face or .face.json file on this character','FileUp',()=>{close();ctx.importAny()}))
@@ -183,7 +189,7 @@ export function bindDialogs(ctx){
       if(doc?.head)main.append(action(label,doc.name,'ScanFace',()=>{close();ctx.task('Applying face…',()=>ctx.importPrecision(doc))}))
     }
     main.append(action('Download face','Editable precision points, shape and color','Download',()=>{
-      close();download(faceJSON(faceDocument(ctx.s.head,ctx.s.look,ctx.s.name)),slug(ctx.s.name)+'.face.json','application/json')
+      close();downloadFace()
     }))
     main.append(info('Face edits are saved with the character. Use Import to load a .face.json file.'))
   }
@@ -208,6 +214,16 @@ export function bindDialogs(ctx){
       const {exportAsset}=await import('./export.js')
       await exportAsset(ctx,kind)
     })
+    const issue=clayOutputIssue(ctx,'glb')
+    if(issue){
+      main.append(info('Clay v2 is a preview. Model, rig, face, texture and measurement exports require Human.'))
+      save('Editable project','Keep the Clay design, expression and local assets','FileBox',()=>ctx.downloadProject())
+      if(ctx.s.engine==='epic')save('Body state','Shared body only · no Clay head','Ruler',send('bodyState'))
+      const hidden=clayOutputIssue(ctx,'png')
+      if(hidden)main.append(info(hidden))
+      else save('Viewport image','PNG of the current Clay preview','Camera',()=>ctx.capture())
+      return
+    }
     const size=button(ctx.resolution+' px',()=>{
       ctx.preferences('textures').addEventListener('settings-saved',updateSize)
     },'Settings','secondary')
@@ -245,9 +261,7 @@ export function bindDialogs(ctx){
       save('Face textures','Base color, normal, roughness, cavity and occlusion','ScanFace',send('faceMaps'))
     }
     main.append(titleRow('Reference'))
-    if(ctx.s.engine==='epic')save('Editable face','Humanoit face settings and precision points','FileJson2',()=>{
-      download(faceJSON(faceDocument(ctx.s.head,ctx.s.look,ctx.s.name)),slug(ctx.s.name)+'.face.json','application/json')
-    })
+    if(ctx.s.engine==='epic')save('Editable face','Humanoit face settings and precision points','FileJson2',downloadFace)
     save('Measurements','CSV with active pins, targets, fits and slider bounds','FileSpreadsheet',send('csv'))
     save('Viewport image','PNG of the current camera view','Camera',()=>ctx.capture())
     main.append(info('Use the editable project to keep the full rig, imported sources and wardrobe settings.'))

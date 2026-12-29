@@ -1,3 +1,5 @@
+import {clayEyePanel} from './clay-eye-panel.js'
+import {isClayV2} from './clay-guard.js'
 import {activePipeline} from '../studio/preview-pipelines.js'
 import {paletteUrl} from '../portrait/iris-palette.js'
 import {irisPreview} from '../portrait/iris-fibres.js'
@@ -30,6 +32,8 @@ function store(ctx,all){
 }
 const label=(name,id=0)=>name+' '+String(id).padStart(3,'0')
 export function eyePanel(ctx){
+  if(isClayV2(ctx.s.look))return clayEyePanel(ctx)
+  if(ctx.s.look.clayFace)return div('pad stack',info('Switch to Human or Clay v2 in Face → Shape to edit eyes.'))
   const panel=div('param-body creator-eye-panel')
   const illustrated=ctx.s.look.animeFace&&activePipeline(ctx.s.look).id==='anime'
   if(illustrated){

@@ -1,3 +1,4 @@
+import {isClayV2} from './clay-guard.js'
 import {channels,tiles,textureSlots,bitmap} from '../studio/overrides.js'
 import {chestKeys,fabricKeys} from '../skin/texture-layers.js'
 import {saveAsset} from './storage.js'
@@ -8,13 +9,15 @@ import './texture-panel.css'
 
 const label={BaseColor:'Base color',Roughness:'Roughness',Normal:'Normal',Cavity:'Cavity',Occlusion:'Occlusion',Mask:'Mask'}
 const present=s=>{s.look.shade='studio';s.look.textureOverrides=true}
+const editableSlots=look=>isClayV2(look)?textureSlots.filter(id=>!id.startsWith('mapFace')):textureSlots
 async function changeMap(ctx,slot,clear=false){
   const file=clear?null:await readFile('.png,.jpg,.jpeg,.webp')
   if(!file&&!clear)return
   return ctx.task('Preparing texture…',async()=>{
     const state=ctx.snapshot()
+    if(slot&&!editableSlots(state.look).includes(slot))return
     if(clear){
-      for(const key of slot?[slot]:textureSlots)delete state.attachments[key]
+      for(const key of slot?[slot]:editableSlots(state.look))delete state.attachments[key]
       if(!textureSlots.some(id=>state.attachments[id]))state.look.textureOverrides=false
     }else{
       const raw=new Uint8Array(await file.arrayBuffer())
@@ -38,12 +41,15 @@ function field(ctx,tile,key){
 }
 export function texturePanel(ctx){
   const box=div('param-body texture-panel')
-  if(ctx.body.head){
+  const clay=isClayV2(ctx.s.look)
+  if(clay)box.append(div('pad',info('Body maps · override switches are shared with Human. Face maps are preserved.')))
+  if(ctx.body.head&&!clay){
     box.append(materialNav(ctx))
     if(ctx.materialPage){box.append(materialPanel(ctx));return box}
     if(!inheritSource(ctx.s.look))box.append(div('pad',info('Material overrides are active. Enable inheritance in Material slots to preview these textures.')))
   }
-  const count=textureSlots.filter(slot=>ctx.s.attachments[slot]).length
+  if(clay&&!inheritSource(ctx.s.look))return div('pad',info('Body maps are hidden by material overrides. Enable inheritance in Human → Material slots first.'))
+  const count=editableSlots(ctx.s.look).filter(slot=>ctx.s.attachments[slot]).length
   const check=(key,title)=>toggle(title,ctx.s.look[key]===true,on=>ctx.edit(s=>{
     if(on&&key==='textureOverrides')present(s)
     s.look[key]=on
@@ -52,13 +58,14 @@ export function texturePanel(ctx){
     check('textureDirectX','DirectX normal maps'),
     info((ctx.runtime.root.nativeOnly?'Use the Petite UV tiles.':'Use the original UV tiles.')+' Color maps use sRGB. Normals and grayscale maps use linear data. PNG, JPEG and WebP are supported.'))
   if(count)intro.append(button('Clear '+count+(count===1?' map':' maps'),()=>changeMap(ctx,null,true),'Trash2','link'))
-  if(ctx.body.head)intro.append(toggle('Show teeth',ctx.textureTeeth===true,on=>{
+  if(ctx.body.head&&!clay)intro.append(toggle('Show teeth',ctx.textureTeeth===true,on=>{
     ctx.textureTeeth=on
     ctx.refreshDental()
     ctx.focus(on?'mouth':'head')
   }))
   box.append(intro)
   for(const [i,tile] of tiles.entries()){
+    if(clay&&tile==='Face')continue
     const id='map'+tile+'Strength'
     const rows=channels.map(k=>field(ctx,tile,k))
     rows.push(component(ctx,{id,label:'Strength',min:0,max:100,unit:'%',default:100,step:1},s=>s.look))
@@ -72,7 +79,7 @@ export function texturePanel(ctx){
       span('line-label','Chest · 1001'),...fabricKeys.slice(0,2).map(k=>field(ctx,'ChestUnderwear',k))
     ])
   )
-  box.append(div('pad stack',button('Export material maps',()=>ctx.task('Baking textures…',async()=>{
+  if(!clay)box.append(div('pad stack',button('Export material maps',()=>ctx.task('Baking textures…',async()=>{
     const {exportAsset}=await import('./export.js')
     await exportAsset(ctx,'maps')
   }),'Download','secondary fill'),info('The export includes the integrated outfit and uses OpenGL normals. Maps remain editable in the project.')))

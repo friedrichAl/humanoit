@@ -1,3 +1,4 @@
+import {isClayV2} from './clay-guard.js'
 import {directLibrary} from '../platform/library-cache.js'
 import {prepareAtlas} from '../head/tissue/atlas/index.js'
 import {neckFitControls} from '../survey/neck.js'
@@ -22,6 +23,8 @@ import {allPresets} from '../head/catalog.js'
 import {faceSelect} from './face-select.js'
 import {setFaceIdentity} from './face-recipe.js'
 import {bodyPreset} from './studio-presets.js'
+import {facePicker,clayExpressionPanel} from './face-picker.js'
+import {clayDesignPanel} from './clay-panel.js'
 import {activePipeline} from '../studio/preview-pipelines.js'
 const dimensions=['Horizontal','Vertical','Depth']
 const axes=['Pitch','Yaw','Roll']
@@ -34,6 +37,8 @@ const shape=s=>s.head
 export function headPanel(ctx){
   const head=ctx.body.head
   if(!head)return info('Load a Creator body to use the face tools.')
+  if(ctx.tab==='Face'&&ctx.sub==='Shape'&&isClayV2(ctx.s.look))
+    return clayDesignPanel(ctx,facePicker(ctx))
   const set=(key,value,refresh=true)=>ctx.edit(s=>s.head[key]=value,'commit',{panel:refresh})
   const creatorHead=(open=false)=>section(ctx,'Head parameters',[
     component(ctx,faceDelta,shape,{ends:true}),
@@ -123,6 +128,7 @@ export function headPanel(ctx){
     const frameTools=div('face-shortcuts',...['Skeleton','Tissue','Brows'].map(region=>
       button(region==='Brows'?'Brow shape':region,()=>selectPrecision(ctx,region),'','secondary')))
     const panel=div('param-body',
+      div('pad',facePicker(ctx)),
       faceLibrary(ctx),
       div('pad stack',balance.root,frameTools,shortcuts,
         button('Surface smoothing',()=>{startPrecision(ctx,'Smooth');ctx.switchSub('Precision')},'Brush','secondary fill','Smooth or restore a spot directly on the face')),
@@ -155,6 +161,9 @@ export function headPanel(ctx){
     return panel
   }
   if(ctx.sub==='Expression'){
+    if(isClayV2(ctx.s.look)||ctx.s.look.clayFace&&ctx.s.look.shade==='studio'){
+      return clayExpressionPanel(ctx)
+    }
     const anime=ctx.s.look.animeFace&&activePipeline(ctx.s.look).id==='anime'
     const presets=div('chip-grid')
     for(const [id,e] of Object.entries(head.expressionPresets)){

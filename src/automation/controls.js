@@ -6,6 +6,7 @@ import {measureExtremity} from '../extremities/measure.js'
 import {measurementReport} from '../app/measurement-report.js'
 import {controlCatalog,listControls,setControls} from './controls-catalog.js'
 import {readPreview,setPreview} from './preview.js'
+import {assertClayOutput} from '../app/clay-output.js'
 import {CommandError} from './errors.js'
 
 // A brush point uses the very same projection and framing as its PNG.
@@ -89,6 +90,7 @@ export function projectionKey(camera,width,height){
 }
 
 export function capture(ctx,args,verify){
+  assertClayOutput(ctx,'png',CommandError)
   const {width,height}=args
   let canvas,cameraKey
   captureViews(ctx,args,(i,n)=>{
@@ -178,7 +180,9 @@ export function run(ctx,name,args,{signal,progress,guard=()=>signal.throwIfAbort
     case 'humanoit_set_controls':
       progress('Updating character…')
       return setControls(ctx,args.changes)
-    case 'humanoit_measurements':return measurementReport(ctx)
+    case 'humanoit_measurements':
+      assertClayOutput(ctx,'csv',CommandError)
+      return measurementReport(ctx)
     case 'humanoit_measure_extremity':return extremityReport(ctx,args)
     case 'humanoit_smooth_face':
       progress(args.preview?'Previewing face brush…':'Applying face brush…')

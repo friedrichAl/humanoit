@@ -7,6 +7,7 @@ import {download,slug} from './ui.js'
 import {assemblyProjectFiles} from './storage.js'
 import {zipSync,strToU8} from 'fflate'
 import {capture} from './photo.js'
+import {assertClayOutput} from './clay-output.js'
 import {hasConversion} from '../character/compatibility.js'
 const jsonOnly=()=>import.meta.env?.HUMANOIT_PROFILE_ONLY&&!hasConversion('normals')
 import {measurementRows} from './measurement-report.js'
@@ -22,6 +23,7 @@ function wardrobeNote({included,omitted}){
   return lines.join(' ')
 }
 export function measurements(ctx){
+  assertClayOutput(ctx,'csv')
   const rows=[['Group','Measurement','Unit','Target','Fitted','With sculpt','Minimum target','Maximum target','Read only']]
   for(const row of measurementRows(ctx))
     rows.push([row.group,row.label,row.unit,row.target,row.fitted,row.value,row.min,row.max,row.readOnly])
@@ -30,6 +32,7 @@ export function measurements(ctx){
 export async function exportAsset(ctx,kind,save=download){
   if(!isCharacterFile(kind)&&!['glb','obj','assembly','animation','game','csv','maps','faceMaps'].includes(kind))
     throw Error('Unsupported export format.')
+  assertClayOutput(ctx,kind)
   if(ctx.s.engine==='epic'&&kind!=='csv'&&!await confirmExport(kind))return false
   const studio=ctx.stage?.figure?.studio
   if(!await confirmHairExport(exportGroom(ctx.s.look,studio,kind),studio?.asset,studio?.assetId))return false

@@ -1,3 +1,20 @@
+import {restoreGroom} from './clay-groom.js'
+import {restoreSkin} from './clay-skin.js'
+import {restoreMouth} from './clay-mouth.js'
+import {restoreOrbit} from './clay-orbit.js'
+import {restorePupil} from './clay-pupils.js'
+import {restoreGaze} from './gaze-state.js'
+import {inspectorGroups} from '../skin/parameters.js'
+import {designValues,shapeGroups,makeupGroup,clayEyeFields} from './clay-design.js'
+import {restoreClayPose} from './clay-expression.js'
+import {clayValues} from './clay-controls.js'
+import {hairGroups} from './clay-hair-fields.js'
+import {beardGroups} from './clay-beard-fields.js'
+import {detailGroups} from './clay-detail-fields.js'
+import {lashGroups} from './clay-lash-fields.js'
+import {toothGroups} from './clay-tooth-fields.js'
+import {isClayV2} from './clay-guard.js'
+import {localLights} from '../studio/rig-light.js'
 import {creatorOn,skinFor} from '../skin/creator.js'
 import {eyeKeys} from '../portrait/eye-settings.js'
 import {appearanceControls} from '../portrait/complexion.js'
@@ -37,7 +54,7 @@ export function restoreNailPolish(s,base,nail='Toenail'){
   }else restoreKeys(s.look,base.look,['nailColor','nailTint'])
 }
 
-const hair=['hair','showHair','hairColor','groom']
+const hair=['hair','showHair','hairColor','groom','sculptGroom','facialHair']
 const brows=['browColor','browDensity','browLength','browSoftness']
 const lashes=['creatorLashes']
 const lips=['lipMap',...[...appearanceControls,...accents].filter(c=>c.group==='Lips').map(c=>c.id)]
@@ -45,9 +62,70 @@ const fabric=['tailored','seamTension']
 const clothing=['clothing','style','top','trim','shorts','stockings','stockTop','skirt','skirtLength','outer','outerFit','bottom','bottomFit','bottomLength','head','scarfColor','details']
 const sizes={Hands:['hands'],Feet:['length','feet','instep','ankles']}
 
+const eyePages={
+  Iris:['iris','irisSplit','irisColor','irisSize','eyePupil'],
+  Optics:['sclera','eyeGlint','eyeGlintSize','eyeGloss'],
+  Shape:['eyeSize','eyeAperture','eyeUpper','eyeLower','eyeTilt','eyeSpacing','eyeHeight','eyeDepth'],
+  Motion:['gazeCamera']
+}
+eyePages.Presets=[...eyePages.Iris,...eyePages.Optics,'eyeAperture']
+function restoreClay(s,base,tab,sub){
+  const look=s.look,point=base.look
+  const groups=list=>list.flatMap(g=>g.controls)
+  const group=name=>shapeGroups.find(g=>g.label===name).controls
+  let fields=[]
+  if(tab==='Eyes'&&sub==='Motion')restoreGaze(s.head??={},base.head)
+  if(tab==='Eyes')fields=clayEyeFields.filter(c=>!eyePages[sub]||eyePages[sub].includes(c.id))
+  if(tab==='Face'&&sub==='Shape')fields=[...groups(shapeGroups),...clayEyeFields.filter(c=>['irisSplit','irisColor'].includes(c.id))]
+  if(tab==='Face'&&sub==='Features'){
+    fields=groups([...toothGroups,...lashGroups])
+    restoreKeys(look,point,['creatorDental'])
+    if(s.head||base.head)restoreKeys(s.head??={},base.head,['teeth','smileStyle'])
+  }
+  if(tab==='Face'&&sub==='Expression'||tab==='Eyes'&&sub==='Motion'){
+    restoreClayPose(s,base,tab==='Eyes')
+    if(look.clayControls){
+      const saved=clayValues()
+      restoreKeys(look.clayControls,saved,Object.keys(saved).filter(k=>tab==='Face'||/^(Blink|Squint)\./.test(k)))
+    }
+  }
+  if(tab==='Hair')fields=sub==='Hairstyle'?groups([...hairGroups,...beardGroups]):[...group('Eyebrows'),...groups(lashGroups)]
+  if(tab==='Hair'&&sub==='Brows & lashes'||tab==='Face'&&sub==='Features'){
+    restoreKeys(look,point,lashes)
+    if(s.head||base.head)restoreKeys(s.head??={},base.head,['lashes'])
+  }
+  if(tab==='Style'){
+    if(sub==='Makeup')fields=[...makeupGroup.controls,...group('Skin').filter(c=>c.id==='blush'),...groups(detailGroups)]
+    if(sub==='Materials'||sub==='Skin')fields=[...group('Skin'),...group('Complexion')]
+    if(sub==='Skin')restoreKeys(look,point,['skin','skinLibrary',...groups(inspectorGroups(true,true)).map(c=>c.id)])
+    if(sub==='Materials')for(const nail of ['Fingernail','Toenail'])restoreNailPolish(s,base,nail)
+    if(sub==='Textures'){
+      fields=group('Skin').filter(c=>c.id==='texture')
+      restoreKeys(s.attachments,base.attachments,textureSlots.filter(k=>!k.startsWith('mapFace')))
+      const keys=new Set([...Object.keys(look),...Object.keys(point)])
+      restoreKeys(look,point,['textureOverrides','textureDirectX',...[...keys].filter(k=>/^map(?!Face).*Strength$/.test(k))])
+    }
+    if(sub==='Scene')restoreKeys(look,point,['light','lightAngle','keyElevation','exposure','keyPower','keyShadow','keyWarmth','fillPower','edgePower','ambientPower','floor',...localLights.flatMap(l=>[l.color,...l.controls.map(c=>c.id)])])
+  }
+  if(fields.some(c=>c.id==='eyePupil')){
+    look.clayDesign??=designValues()
+    for(const side of ['L','R'])restorePupil(s,base,side)
+  }
+  if(fields.length){
+    look.clayDesign??=designValues()
+    restoreOrbit(s,base,fields)
+    restoreMouth(s,base,fields)
+    restoreSkin(look,point,fields)
+    if(fields.some(c=>c.id==='hairStyle'))restoreGroom(look,point)
+    restoreKeys(look.clayDesign,designValues(point.clayDesign),fields.flatMap(c=>c.paired?[c.id+'.L',c.id+'.R']:[c.id]))
+  }
+  return s
+}
+
 // Work on a fresh snapshot. Neither the saved project nor another tab's
 // attachments should change when resetting an inspector.
 export function restoreTab(s,base,tab,sub,head){
+  if(isClayV2(s.look)&&['Eyes','Face','Style','Hair'].includes(tab))return restoreClay(s,base,tab,sub)
   if(tab==='Body'){
     // An automatic target can have the same numeric value as an artist pin.
     // Restore its provenance too, including the absence of estimates in older saves.
@@ -82,7 +160,7 @@ export function restoreTab(s,base,tab,sub,head){
   }
   if(tab==='Face'){
     restoreKeys(s,base,['head'])
-    restoreKeys(s.look,base.look,['animeFace','creatorDental',...lashes,...lips])
+    restoreKeys(s.look,base.look,['animeFace','clayFace','clayV15','clayControls','clayDesign','creatorDental',...lashes,...lips])
     restoreKeys(s.attachments,base.attachments,['face','faceReferenceFront','faceReferenceLeft','faceReferenceRight'])
   }
   if(tab==='Dynamics')restoreKeys(s,base,['dynamics'])
@@ -105,7 +183,7 @@ export function restoreTab(s,base,tab,sub,head){
   if(tab==='Style'){
     // Viewport and reference preferences have their own controls. Resetting
     // materials or scene lights must not reapply a starter's renderer.
-    const keep=new Set([...eyeKeys,...hair,...lashes,'animeFace','creatorDental',...fabric,...clothing,
+    const keep=new Set([...eyeKeys,...hair,...lashes,'animeFace','clayFace','clayV15','clayControls','clayDesign','creatorDental',...fabric,...clothing,
       'shade','renderStyle','pipelineSettings','drawingFit','calibrateDrawings','sideArmPose'])
     const keys=new Set([...Object.keys(s.look),...Object.keys(base.look)])
     restoreKeys(s.look,base.look,[...keys].filter(k=>!keep.has(k)))

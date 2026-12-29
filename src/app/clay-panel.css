@@ -1,0 +1,22 @@
+.clay-design .clay-preset,.clay-design .clay-color{
+  display:flex;align-items:center;gap:8px
+}
+.clay-design .clay-preset>input,.clay-design .clay-preset>.select,.clay-design .clay-color>.line-label{
+  flex:1;min-width:0
+}
+.clay-design .clay-preset select{max-width:100%}
+.clay-design .clay-color input[type=color]{width:54px;height:26px;cursor:pointer;padding:1px}
+.clay-design .clay-hex{font:12px monospace;text-transform:uppercase}
+.clay-features .choose.clay-tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+.clay-features .clay-tiles button{height:auto;min-height:58px;flex-direction:column;white-space:normal;line-height:1.15;font-size:11px;padding:6px 2px;border-radius:6px}
+.clay-icon{display:flex;align-items:start;justify-content:center;width:44px;height:18px;margin:2px auto;gap:1px}
+.tooth-tiles .clay-icon span{background:currentColor;height:12px;flex:1;border-radius:2px 2px 45% 45%}
+.tooth-tiles .chunky span{border-radius:2px;height:15px}
+.tooth-tiles .gap span:nth-child(3){margin-right:5px}
+.tooth-tiles .crooked span:nth-child(odd){transform:rotate(14deg) translateY(3px)}
+.tooth-tiles .fangs span:is(:nth-child(2),:nth-child(5)){height:18px;clip-path:polygon(0 0,100% 0,50% 100%)}
+.tooth-tiles .buck span{max-width:12px;height:17px}
+.clay-arch{display:flex;justify-content:center;gap:3px;margin:3px 0}
+.clay-arch button{flex:1;max-width:46px;padding:3px;min-width:0;height:34px;border-radius:5px 5px 12px 12px}
+.clay-arch+.clay-arch button{border-radius:12px 12px 5px 5px}
+.clay-features .clay-arch button.secondary[aria-pressed=true]{background:#56392c;color:#ffb695;border-color:#dd885d;border-radius:6px}

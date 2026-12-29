@@ -1,6 +1,6 @@
 import {Euler,Matrix4,Quaternion,Vector3} from 'three'
 import {HEAD,JOINTS} from './archive.js'
-import {faces,allExpressionPresets} from './catalog.js'
+import {faces,allExpressionPresets,sideActions} from './catalog.js'
 
 const DEG=Math.PI/180
 const saturate=n=>Math.max(0,Math.min(1,Number(n)||0))
@@ -19,7 +19,8 @@ export function expressionMap(db,muscles){
       // sticky weight would invert the outer seam when the jaw closes.
       const x=id==='lipContact'?saturate(expr?.lipContact)*Math.min(.63,2.5*saturate(expr?.jawOpen)):+expr?.[id]||0
       if(x===0)continue
-      if(id==='lookX'||id==='lookY'||id==='jawShift')set(ops[+(x>0)],Math.abs(x))
+      if(sideActions[id]){for(const name of sideActions[id][+(x>0)])set(name,Math.abs(x))}
+      else if(id==='lookX'||id==='lookY'||id==='jawShift')set(ops[+(x>0)],Math.abs(x))
       else for(const op of ops){
         if(typeof op==='string')set(op,x)
         else set(op[0],x*op[1])

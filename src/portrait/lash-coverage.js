@@ -13,6 +13,11 @@ const styles={
   LongThickCurl: [3606,[1.83,3.55,.98,.08,.23,.88],[2.15,2.6,.95,.12,.22,.85]]
 }
 
+export function lashProfile(style,lower){
+  const [density,diameter,length]=styles[style]?.[lower?2:1]??[2.4,2.8,.85]
+  return {density,diameter,length}
+}
+
 export const lashSize=2048
 
 function bundle(pixels,rand,profile,left,right,base,tip){

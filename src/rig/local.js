@@ -1,4 +1,5 @@
 import {writeDNA} from '../epic/package-writer.js'
+import {assertClayOutput} from '../app/clay-output.js'
 import {loadRoutine} from '../motion/routines.js'
 import {getAsset,saveAsset,normalizeProject} from '../app/storage.js'
 import {checkRig,neutralState,detachRig,modes,rigSignature} from './schema.js'
@@ -19,6 +20,7 @@ async function attach(s,key,bytes,name){
   s.attachments[key]=await saveAsset(bytes,name,{bytes:bytes.byteLength})
 }
 export async function buildRig(ctx,mode){
+  assertClayOutput(ctx,'rig')
   if(!modes.includes(mode)||ctx.s.engine!=='epic')throw Error('Choose a supported character rig.')
   const step=progress(ctx)
   ctx.motion.stop()
@@ -56,6 +58,7 @@ export async function removeRig(ctx){
 // Fit the face directly for a game export without creating DNA files,
 // locking the editor or replacing the user's existing animation rig.
 export async function exportGame(ctx,name,onGarments,options){
+  assertClayOutput(ctx,'game')
   if(ctx.s.engine!=='epic')throw Error('Choose an editable character for game export.')
   const state=neutralState(ctx.snapshot()),step=progress(ctx)
   try{
@@ -69,6 +72,7 @@ export async function exportGame(ctx,name,onGarments,options){
   }finally{ctx.draw();ctx.repaint()}
 }
 export async function exportAnimation(ctx,name,onGarments){
+  assertClayOutput(ctx,'animation')
   const s=ctx.snapshot()
   if(!s.rig)throw Error('Build a rig in Pose → Rigging first.')
   await checkRig(s,getAsset)
@@ -88,6 +92,7 @@ export async function exportAnimation(ctx,name,onGarments){
 // Voice bakes target the fitted neutral head. A temporary export rig keeps
 // the user's authored pose, rig settings and existing attachments intact.
 export async function exportVoice(ctx,name,clip){
+  assertClayOutput(ctx,'voice')
   const state=neutralState(ctx.snapshot()),step=progress(ctx)
   const fps=clip.length<=109?50:30
   const speechBody=await loadRoutine('quiet'),voice=clip
